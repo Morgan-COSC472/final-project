@@ -6,7 +6,17 @@ This repository is a planning scaffold. The directories and shared API below def
 
 ## Planned architecture
 
-React and Tailwind CSS provide the workflow board and application shell. D3 renders performance charts in the frontend. Three Python Flask REST services own model registration and release state, OpenAI-assisted analysis, and metric ingestion. Selenium exercises the browser workflows. GitHub Actions runs checks and supports delivery to AWS once the team configures a staging environment.
+| Project requirement | Planned stack and scope |
+| --- | --- |
+| REST microservices | Python Flask services for the model registry and releases, AI insights, and monitoring. |
+| AI-assisted model analysis | OpenAI API for natural-language queries, predictive analysis grounded in historical metrics, hyperparameter tuning, model optimization, and error debugging. Responses should identify the evidence behind forecasts and recommendations. |
+| Frontend | React and Tailwind CSS for a responsive interface with a drag-and-drop workflow board. |
+| Model versioning | Git commit SHAs linked to immutable model artifacts through the registry API. Deployment history supports rollback to a previously deployed version. |
+| Real-time monitoring | D3.js charts fed by Flask endpoints that collect and aggregate performance metrics. The dashboard refreshes as new measurements arrive. |
+| Browser and deployment testing | Selenium end-to-end tests on Chrome and Firefox exercise model registration, deployment, monitoring, and rollback. Staging smoke tests verify the deployed app as part of the delivery workflow. |
+| Cloud and delivery | AWS for hosting and staging, with GitHub Actions for continuous integration and delivery. |
+
+Python Flask and AWS are the selected options from the project brief. The team will select a supported OpenAI API model during implementation.
 
 | Directory | Responsibility |
 | --- | --- |
