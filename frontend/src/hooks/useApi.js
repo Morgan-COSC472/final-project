@@ -1,13 +1,11 @@
 import { useCallback, useEffect, useState } from 'react'
 
-// const { data, loading, error, reload } = useApi(() => api.listVersions(), [])
-// Pass refreshMs to re-fetch on an interval (the monitoring dashboard uses this).
+
 export function useApi(fn, deps = [], { refreshMs } = {}) {
   const [data, setData] = useState(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
 
-  // eslint-disable-next-line react-hooks/exhaustive-deps
   const load = useCallback(async ({ silent = false } = {}) => {
     if (!silent) setLoading(true)
     setError(null)

@@ -1,13 +1,9 @@
-// In-memory fake backend with the same functions and shapes as realApi in client.js.
-// It follows the contract's rules (409 for invalid release transitions, history recorded on
-// every deploy), so the UI behaves the same once the real services are connected.
 import { ApiError } from './errors.js'
 
 const wait = (ms = 300) => new Promise((r) => setTimeout(r, ms))
 const clone = (x) => structuredClone(x)
 const now = () => new Date().toISOString()
 
-// Two-version fixture, matching the "First demo" in the root README.
 let versions = [
   { versionId: 'v1', commitSha: 'a1b2c3d', artifactUri: 's3://mlaa-artifacts/sentiment-clf/v1.joblib', createdAt: '2026-11-10T14:00:00Z' },
   { versionId: 'v2', commitSha: 'e4f5a6b', artifactUri: 's3://mlaa-artifacts/sentiment-clf/v2.joblib', createdAt: '2026-11-18T09:30:00Z' },

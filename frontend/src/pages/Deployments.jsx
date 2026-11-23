@@ -11,7 +11,6 @@ export default function Deployments() {
   const [rollbackTarget, setRollbackTarget] = useState('')
 
   const active = versions?.find((v) => v.status === 'active')
-  // The contract only allows rolling back to a version that was deployed before.
   const rollbackOptions = versions?.filter((v) => v.status === 'previously deployed') ?? []
 
   useEffect(() => {

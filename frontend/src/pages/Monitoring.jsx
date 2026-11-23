@@ -1,5 +1,4 @@
-// Hosts the monitoring chart and the insights panel. Version picker, metric picker,
-// 10-second refresh, and data loading are already wired; see MetricsChart.jsx and InsightsPanel.jsx.
+
 import { useEffect, useState } from 'react'
 import { api } from '../api/client.js'
 import { useApi } from '../hooks/useApi.js'
@@ -8,7 +7,6 @@ import PageHeader from '../components/PageHeader.jsx'
 import MetricsChart from '../components/charts/MetricsChart.jsx'
 import InsightsPanel from '../components/insights/InsightsPanel.jsx'
 
-// PLACEHOLDER metric names: agree on the real ones with the team (docs/team-workflow.md step 1).
 const METRICS = ['accuracy', 'latency_ms']
 const REFRESH_MS = 10_000
 
@@ -17,7 +15,6 @@ export default function Monitoring() {
   const [versionId, setVersionId] = useState(null)
   const [metric, setMetric] = useState(METRICS[0])
 
-  // Default to the active version once versions load
   useEffect(() => {
     if (versions && !versionId) setVersionId((versions.find((v) => v.status === 'active') ?? versions[0])?.versionId)
   }, [versions, versionId])

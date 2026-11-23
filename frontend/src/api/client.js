@@ -1,6 +1,3 @@
-// The ONLY place the UI talks to the backend. Routes and payloads follow docs/api-contract.md.
-// Pages import `api` from here, so switching from mock data to the real services is one
-// env var (VITE_USE_MOCKS=false).
 import { mockApi } from './mocks.js'
 import { ApiError } from './errors.js'
 
@@ -29,21 +26,13 @@ async function request(base, path, { method = 'GET', body, query } = {}) {
   return data
 }
 
-// The contract doesn't say whether lists come back bare or wrapped (e.g. {"versions": [...]}).
-// Accept both until the service owners decide.
+
 const list = (data, key) => (Array.isArray(data) ? data : data?.[key] ?? [])
 
 const m = encodeURIComponent(MODEL_ID)
 
-/*
- * Shapes the UI expects (field names inferred from docs/api-contract.md, camelCase):
- *   Version     = { versionId, commitSha, artifactUri, createdAt }
- *   Deployments = { activeVersionId, history: [{ deploymentId, versionId, status, createdAt }] }
- *   Bucket      = { timestamp, mean, count }
- *   Insight     = { answer, evidence: [...], recommendations: [...] }
- */
+
 const realApi = {
-  // Registry service
   listVersions: async () => list(await request(REGISTRY, `/models/${m}/versions`), 'versions'),
   registerVersion: ({ commitSha, artifactUri }) =>
     request(REGISTRY, `/models/${m}/versions`, { method: 'POST', body: { commitSha, artifactUri } }),
@@ -53,11 +42,9 @@ const realApi = {
   rollback: (versionId) =>
     request(REGISTRY, `/models/${m}/rollback`, { method: 'POST', body: { versionId } }),
 
-  // Monitoring service
   getMetrics: async ({ versionId, name, from, to }) =>
     list(await request(MONITORING, `/models/${m}/metrics`, { query: { versionId, name, from, to } }), 'buckets'),
 
-  // Insights service
   askInsights: ({ versionId, question }) =>
     request(INSIGHTS, '/insights', { method: 'POST', body: { modelId: MODEL_ID, versionId, question } }),
 }

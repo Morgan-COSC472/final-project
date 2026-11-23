@@ -1,9 +1,7 @@
 import { useEffect, useState } from 'react'
 import PageHeader from '../components/PageHeader.jsx'
 
-// Drag-and-drop uses the browser's native HTML5 drag API (no extra library).
-// Drop on a card to place a task before it; drop on empty column space to put it at the end.
-// The whole list is saved to localStorage, so moves AND order survive a reload (first-demo requirement).
+
 const COLUMNS = ['Data Prep', 'Training', 'Evaluation', 'Deployed']
 const STORAGE_KEY = 'mlaa.board.v1'
 const slug = (s) => s.toLowerCase().replace(/\s+/g, '-')
@@ -32,8 +30,7 @@ export default function WorkflowBoard() {
     try { localStorage.setItem(STORAGE_KEY, JSON.stringify(tasks)) } catch { /* storage unavailable */ }
   }, [tasks])
 
-  // Tasks live in one array; each column shows its tasks in array order.
-  // Moving = remove the task, then re-insert it before `beforeId` (or at the end).
+
   const moveTask = (id, column, beforeId = null) => {
     setTasks((ts) => {
       const task = ts.find((t) => t.id === id)

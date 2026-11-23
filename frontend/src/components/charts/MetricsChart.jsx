@@ -1,12 +1,3 @@
-// ===================== OWNED BY: Monitoring & dashboard =====================
-// Contract: `buckets` = [{ timestamp, mean, count }] for ONE version and ONE metric
-// (GET /models/{modelId}/metrics in docs/api-contract.md). `metric` is the metric name.
-// Replace the placeholder table with a D3 chart. d3 is already in package.json:
-//   import * as d3 from 'd3'
-// Typical pattern: useRef for an <svg>, then draw inside useEffect(() => {...}, [buckets]).
-// The page re-fetches every 10 s, so the chart must redraw cleanly when `buckets` changes.
-// Keep data-testid="metrics-chart" on the outer element; the Selenium tests look for it.
-// ============================================================================
 
 export default function MetricsChart({ buckets, metric }) {
   if (!buckets?.length) {

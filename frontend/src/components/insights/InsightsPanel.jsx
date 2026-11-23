@@ -1,9 +1,3 @@
-// ===================== OWNED BY: AI insights =====================
-// Calls POST /insights with { modelId, versionId, question } and shows
-// { answer, evidence, recommendations } (docs/api-contract.md).
-// Working as-is against mock data. The insights owner can restyle it and decide how
-// `evidence` items are displayed once the real response shape is settled.
-// ===================================================================
 import { useState } from 'react'
 import { api } from '../../api/client.js'
 
