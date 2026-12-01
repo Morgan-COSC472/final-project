@@ -2,7 +2,7 @@
 
 MLAA is a course project for machine learning engineers who need to track model versions, deploy and roll them back, and investigate performance in one workspace. The planned interface combines a workflow board, model history, a monitoring dashboard, and an AI assistant that uses model metrics and sanitized logs to explain anomalies and suggest experiments.
 
-This repository is a planning scaffold. The directories and shared API below define where implementation starts.
+The React frontend and Flask registry/serving service are implemented. Monitoring, insights, and cloud delivery remain separate team workstreams. See the registry quick start below and the shared API for integration.
 
 ## Planned architecture
 
@@ -33,3 +33,7 @@ Python Flask and AWS are the selected options from the project brief. The team w
 Register two versions of a sample model, deploy the newer version to staging, submit sample metrics, and see them on the dashboard. Ask the assistant for a recommendation grounded in those metrics, then roll back to the earlier version and verify which version is active. The workflow board should let a user reorder tasks and preserve that order after reload.
 
 See the [five-person team workflow](docs/team-workflow.md) and [draft API contract](docs/api-contract.md) before starting feature branches.
+
+## Registry and prediction service
+
+Owner 2's [Flask registry service](services/registry/README.md) implements artifact registration with verified Git commit IDs, immutable artifact snapshots, active-version predictions, deployment history, and rollback. It runs on port 5001, matching the frontend proxy. Its README includes startup commands, a two-version HTTP demo, tests, and instructions for exporting the notebook's SVM/XGBoost models.

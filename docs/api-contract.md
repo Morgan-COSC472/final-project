@@ -14,3 +14,13 @@ All routes use JSON and are relative to the owning service. IDs are opaque strin
 | Insights | `POST /insights` | Accepts `modelId`, `versionId`, and `question`. Returns `answer`, `evidence`, and `recommendations`. |
 
 Use a shared error shape of `{"error":{"code":"...","message":"..."}}`. Return 400 for malformed input, 404 for unknown resources, 409 for invalid release state transitions, and 503 if an upstream dependency is unavailable. Record deployment attempts in release history and update the active version only after a successful deployment. Keep model artifacts in artifact storage and record their immutable references alongside Git metadata. Insights should cite the metrics they used and indicate when there is insufficient historical data for a forecast or recommendation.
+
+## Registry implementation (owner 2)
+
+The registry service is implemented on port 5001. See [its startup and model export guide](../services/registry/README.md).
+
+- New `GET /health` and `POST /models/{modelId}/predict` routes. Predict accepts `{"instances":[[4,55,3,4,2]]}` or feature objects and returns `modelId`, `versionId`, `commitSha`, `predictions`, and optional `probabilities`/`classes` from the active artifact.
+- Version creation returns 201 with metadata. `commitSha` must resolve to an actual commit in the configured Git checkout. The full SHA is stored. `artifactUri` accepts trusted local `.joblib` exports under the configured incoming directory, such as `artifact:///demo-v1.joblib`; registration snapshots bytes into SHA-256-addressed storage. Returned `artifactUri` is `sha256:<digest>`; `sourceArtifactUri` and `artifactSha256` are additional metadata. S3/HTTP artifact URIs are not yet implemented.
+- Version lists use `{"versions":[...]}`. Deployment lists keep `activeVersionId` and `history`; `environment` is staging. Deploy/rollback return 201 on success; receipts retain `deploymentId`, `status`, and `activeVersionId`, plus `versionId`, `action`, and timestamps. IDs are opaque; do not assume `v1`/`v2` numbering.
+- Deployment validates the bundle with a real sample prediction before committing the active pointer. Artifact failures return 503, leave the previous version active, and record a failed attempt. Invalid transitions return 409 without adding an attempted release. Rollback requires a successful prior release of the same model/version.
+- `REGISTRY_API_TOKEN`, if configured, requires a bearer token except for health. Additional errors: 401 for invalid token and 413 for a body over 1 MiB. Predictions accept at most 1000 rows of finite numeric values and exact stored feature names. The current React client uses the token-free local Vite proxy; external hosting needs gateway authentication.
