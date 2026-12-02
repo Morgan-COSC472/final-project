@@ -134,3 +134,55 @@ def test_unknown_route_uses_shared_error_shape():
     res = make_client().get("/nope")
     assert res.status_code == 404
     assert set(res.get_json()["error"].keys()) == {"code", "message"}
+
+
+def test_model_context_and_forecast_reach_openai():
+    from test_forecasting import points
+    captured = {}
+    def ask_json(system, user):
+        captured.update(system=system, user=user)
+        return GOOD_OPENAI_RESULT
+    context = {'algorithm': 'SVM', 'hyperparameters': {'C': 1.0, 'kernel': 'rbf'},
+               'errors': ['Expected 5 input features, received 4'], 'datasetInfo': 'Five numeric features'}
+    c = make_client(ask_json=ask_json, fetch_buckets=lambda *args, **kwargs: points([.9-.01*i for i in range(8)]))
+    res = c.post('/insights', json={'modelId': 'm', 'versionId': 'v', 'question': 'How should I tune C and fix the feature error?', 'modelContext': context})
+    assert res.status_code == 200
+    assert res.json['forecasts'][0]['predictedMean'] == .82
+    assert 'SVM' in captured['user'] and 'Expected 5 input features' in captured['user']
+    assert '0.82' in captured['user'] and 'validation metrics' in captured['system']
+
+
+@pytest.mark.parametrize('context', [[], {'unknown': 'field'}, {'algorithm': 1},
+    {'hyperparameters': {'C': float('nan')}}, {'hyperparameters': {'C': {'nested': 1}}},
+    {'errors': 'not a list'}, {'errors': ['x'*2001]}, {'datasetInfo': 'x'*2001}])
+def test_invalid_context_rejected_before_provider_request(context):
+    res = make_client().post('/insights', json={'modelId': 'm', 'versionId': 'v', 'question': 'q', 'modelContext': context})
+    assert res.status_code == 400
+
+
+def test_malformed_evidence_returns_provider_error():
+    res = ask(make_client(ask_json=lambda *args: {'answer': 'ok', 'evidence': [None]}))
+    assert res.status_code == 503
+
+
+def test_demo_forecasts_are_labeled_and_do_not_call_openai(monkeypatch):
+    from test_forecasting import points
+    monkeypatch.setenv('INSIGHTS_MODE', 'demo')
+    def should_not_call(*args):
+        raise AssertionError('Demo must not call OpenAI')
+    c = make_client(ask_json=should_not_call, fetch_buckets=lambda *args, **kwargs: points([.8]*6))
+    res = ask(c)
+    assert res.json['mode'] == 'demo'
+    assert res.json['forecasts'][0]['predictedMean'] == .8
+    assert 'no OpenAI request was made' in res.json['answer']
+
+
+def test_error_debugging_works_without_metric_history():
+    captured = []
+    c = make_client(ask_json=lambda system, user: (captured.append(user) or GOOD_OPENAI_RESULT),
+                    fetch_buckets=lambda *args, **kwargs: [])
+    res = c.post('/insights', json={'modelId': 'm', 'versionId': 'v', 'question': 'Help debug this deployment error',
+                                   'modelContext': {'errors': ['Missing scaler in exported pipeline']}})
+    assert res.status_code == 200
+    assert res.json['forecasts'] == []
+    assert 'Missing scaler' in captured[0]

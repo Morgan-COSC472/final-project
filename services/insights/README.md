@@ -48,3 +48,9 @@ python -m pytest tests/ -q
 ## Integrated startup
 
 Use `python infra/dev.py --demo` from the root for a clearly labeled local summary based on real monitoring endpoints; it does not call OpenAI. For actual OpenAI requests, configure root `.env` and omit `--demo`. The launcher wires `MONITORING_URL`. No-data/provider-failure responses remain explicit.
+
+## Predictive analysis, tuning and debugging
+
+The endpoint computes a one-bucket exploratory linear forecast from 6–24 metric buckets, then supplies it to OpenAI alongside count-weighted summaries and the question. It returns the computed `forecasts` independently of OpenAI's answer. Fewer than six observations produce no numerical forecast. This is transparent trend extrapolation, not a backtested prediction system.
+
+Optional `modelContext` supplies `algorithm`, scalar `hyperparameters`, `datasetInfo`, and sanitized `errors`. The UI exposes a JSON editor for these fields. The OpenAI prompt requests bounded validation-driven tuning experiments, measured performance tradeoffs, and error checks grounded in that context. It must distinguish observations from hypotheses and request missing context. Automated tests capture these inputs and verify forecast math/provider failures; a real API key is still required to verify actual OpenAI answers.

@@ -1,4 +1,6 @@
 import json
+import math
+from datetime import datetime
 import os
 import urllib.error
 import urllib.request
@@ -23,6 +25,19 @@ def fetch_buckets(model_id, *, version_id=None, name=None, base_url=None, timeou
         raise MonitoringUnavailable(f"monitoring service unreachable: {e}") from e
     if not isinstance(body, dict) or not isinstance(body.get('buckets'), list):
         raise MonitoringUnavailable('monitoring returned an invalid response')
+    try:
+        for bucket in body['buckets']:
+            if not isinstance(bucket, dict) or not isinstance(bucket.get('name'), str) or not bucket['name']:
+                raise ValueError('Invalid metric name')
+            timestamp = datetime.fromisoformat(bucket['timestamp'].replace('Z', '+00:00'))
+            if timestamp.tzinfo is None:
+                raise ValueError('Metric timestamp needs a timezone')
+            if isinstance(bucket['mean'], bool) or not isinstance(bucket['mean'], (int, float)) or not math.isfinite(bucket['mean']):
+                raise ValueError('Invalid metric mean')
+            if isinstance(bucket['count'], bool) or not isinstance(bucket['count'], int) or bucket['count'] <= 0:
+                raise ValueError('Invalid metric count')
+    except (KeyError, TypeError, ValueError, OverflowError, AttributeError) as exc:
+        raise MonitoringUnavailable('monitoring returned malformed metric buckets') from exc
     return body['buckets']
 
 
@@ -32,7 +47,7 @@ def summarize(buckets):
         by_name.setdefault(b["name"], []).append(b)
     summaries = []
     for name, items in sorted(by_name.items()):
-        items.sort(key=lambda b: b["timestamp"])
+        items.sort(key=lambda b: datetime.fromisoformat(b["timestamp"].replace("Z", "+00:00")))
         means = [b["mean"] for b in items]
         summaries.append({
             "metric": name,
@@ -41,7 +56,7 @@ def summarize(buckets):
             "firstMean": means[0],
             "lastMean": means[-1],
             "delta": round(means[-1] - means[0], 6),
-            "mean": round(sum(means) / len(means), 6),
+            "mean": round(sum(b["mean"] * b["count"] for b in items) / sum(b["count"] for b in items), 6),
             "totalCount": sum(b["count"] for b in items),
         })
     return summaries

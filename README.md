@@ -18,7 +18,7 @@ python infra/dev.py --demo
 
 Open **http://127.0.0.1:5173**. On Windows, activate with `.venv\Scripts\activate` instead. Ctrl+C stops the stack. The launcher starts the three APIs, waits for health checks, creates two synthetic model artifacts, registers/deploys them, seeds version-matched sample metrics, and starts Vite with real API calls. It handles the local macOS OpenMP path for XGBoost.
 
-**Demo data is synthetic.** It uses the notebook's mammographic feature names but is not a medical prediction system. The demo assistant calculates a local summary of stored metrics and clearly says no OpenAI request was made. This mode needs no API key and does not call a paid service.
+**Demo data is synthetic.** It uses the notebook's mammographic feature names but is not a medical prediction system. The demo assistant calculates a local summary and exploratory forecast of stored metrics and clearly says no OpenAI request was made. This mode needs no API key and does not call a paid service.
 
 ## Demo walkthrough
 
@@ -74,3 +74,32 @@ The backend check runs each service's tests separately, then real cross-service 
 - [Browser testing](tests/e2e/README.md), [team workflow](docs/team-workflow.md)
 
 This is an integrated local development/demo app. AWS/GCP deployment is not configured in the submitted branches. Cloud hosting still needs persistent storage, TLS, authentication, runtime configuration, and a deployment target; do not expose the Flask development servers publicly. Registry deployment means activating an artifact in the staging predictor, not creating cloud infrastructure.
+
+## Alignment with the seven project requirements
+
+| # | Requirement | Implementation and evidence | Remaining limits |
+| --- | --- | --- | --- |
+| 1 | REST microservices and OpenAI/NLP | Three separate Flask APIs, React API client, and backend OpenAI client. Service and HTTP integration tests exercise the contracts. | Live OpenAI needs a backend API key; automated tests use a local provider stub. Demo mode is explicitly non-AI. |
+| 2 | Selenium testing and deployment workflows | Selenium registers a fitted artifact, deploys it, predicts, rolls back, and verifies the served version. The CI matrix covers Chrome/Firefox on Linux/macOS. | This verifies application model releases; cloud rollout testing awaits a cloud target. |
+| 3 | React, Tailwind, responsive drag-and-drop UI | Workflow board supports stage changes and reordering with browser persistence. Registry, releases, prediction form, and dashboard use React/Tailwind; mobile/desktop behavior is tested. | The board is local to each browser, not a shared multi-user task database. |
+| 4 | Git-linked model versioning and rollback | Registry verifies commits in the checkout, records full SHAs and immutable artifact checksums, and audits deployment/rollback. | Trustworthy build provenance still depends on the training process supplying the right commit. |
+| 5 | Predictive analytics, tuning, optimization and debugging with OpenAI | A bounded next-bucket linear forecast is supplied to OpenAI with metric evidence and optional algorithm, hyperparameters, dataset information, and sanitized errors. The prompt requests validation-driven tuning, measured optimization tradeoffs, and error-debugging checks. UI and API expose these fields. | The forecast needs at least six buckets and is exploratory, not backtested. Real provider responses require live-key verification; no claimed accuracy improvement is inferred from fixtures. |
+| 6 | Real-time monitoring and D3 | Version-filtered metrics are aggregated by the API, persisted in SQLite, and plotted by D3 with ten-second refresh. Serving records measured latency. | Accuracy must come from labeled evaluation metrics; sample accuracy data is synthetic. Updates use polling rather than streaming. |
+| 7 | AWS/GCP, CI/CD, scalability and reliability | GitHub Actions builds the app and runs service/browser integration checks. Durable local state, release validation and failed-deployment protection are implemented. | Cloud deployment is **deferred at the user's request**. Cloud CD, load balancing, shared storage, high availability, and enterprise-scale validation are not implemented. |
+
+The project implements the functional work in requirements 1–6, with the live-provider and scope limits above. Requirement 7 is not complete while cloud deployment is deferred. Do not describe the current single-host SQLite/local-artifact architecture as enterprise-scale.
+
+### Assistant tuning and debugging context
+
+Expand **Model settings and sanitized errors** in the assistant. For example:
+
+```json
+{
+  "algorithm": "SVM",
+  "hyperparameters": {"C": 1.0, "kernel": "rbf"},
+  "datasetInfo": "Five numeric features; class imbalance is being evaluated.",
+  "errors": ["Expected 5 input features, received 4"]
+}
+```
+
+These are engineer-supplied details, not automatically inferred training settings. In OpenAI mode, they accompany the version's measured metrics and exploratory forecasts. Forecasts use the latest 6–24 time buckets and predict one median bucket interval ahead; the residual standard deviation describes fit variation, not a confidence interval. The backend computes the numeric forecast, and OpenAI interprets it alongside the question/context. Sparse histories return no numeric forecast.

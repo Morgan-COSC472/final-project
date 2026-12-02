@@ -48,8 +48,8 @@ const realApi = {
   getMetrics: async ({ versionId, name, from, to }) =>
     list(await request(MONITORING, `/models/${m}/metrics`, { query: { versionId, name, from, to } }), 'buckets'),
 
-  askInsights: ({ versionId, question }) =>
-    request(INSIGHTS, '/insights', { method: 'POST', body: { modelId: MODEL_ID, versionId, question } }),
+  askInsights: ({ versionId, question, modelContext }) =>
+    request(INSIGHTS, '/insights', { method: 'POST', body: { modelId: MODEL_ID, versionId, question, modelContext } }),
 }
 
 export const api = USE_MOCKS ? mockApi : realApi

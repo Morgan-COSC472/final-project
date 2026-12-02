@@ -66,10 +66,14 @@ def test_complete_demo(browser):
     wait.until(lambda _: len(d.find_elements(By.CSS_SELECTOR, '[data-testid="metrics-chart"] svg circle')) > 1)
     Select(element('metric-name-select')).select_by_value('latency_ms')
     wait.until(lambda _: d.find_element(By.CSS_SELECTOR, '[data-testid="metrics-chart"] svg').get_attribute('aria-label') == 'latency_ms over time')
+    d.find_element(By.CSS_SELECTOR, 'details summary').click()
+    element('insights-context').clear()
+    element('insights-context').send_keys(json.dumps({'algorithm': 'SVM', 'hyperparameters': {'C': 1.0}, 'errors': ['Expected 5 input features, received 4']}))
     element('insights-question').send_keys('Explain the latest performance metrics')
     click('insights-submit')
     assert 'no OpenAI request was made' in visible('insights-answer').text
     assert original in element('insights-answer').text
+    assert 'accuracy' in visible('insights-forecasts').text
     click('nav-board')
     element('new-task-input').send_keys('Selenium integration check')
     click('add-task-button')

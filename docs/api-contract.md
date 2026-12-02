@@ -32,3 +32,17 @@ The registry service is implemented on port 5001. See [its startup and model exp
 - Monitoring persists metrics in SQLite at `MONITORING_DATABASE`. NaN/infinite/oversized numeric values are rejected. Lists/filters remain compatible with the original contract.
 - Demo seeding maps the sample metric fixtures to registry-generated version UUIDs; it does not assume `v1`/`v2` IDs. Prediction accuracy requires labeled evaluation measurements; only latency is automatic.
 - `INSIGHTS_MODE=demo` explicitly selects a local summary with `mode: "demo"`; all other modes use OpenAI. The launcher uses this only with `--demo` and labels the frontend. The local summary reads the same monitoring API as the OpenAI path.
+
+## Predictive analytics and model context
+
+`POST /insights` additionally accepts optional `modelContext`:
+
+```json
+{"modelId":"mammographic-demo","versionId":"<registry UUID>","question":"How should I tune C and investigate this input error?","modelContext":{"algorithm":"SVM","hyperparameters":{"C":1.0},"errors":["Expected 5 input features, received 4"]}}
+```
+
+Allowed context fields: `algorithm` (100 characters), `datasetInfo` (2000 characters), `hyperparameters` (up to 30 scalar settings, finite numbers), and `errors` (up to 10 sanitized strings of 2000 characters). Questions are capped at 4000 characters. Invalid context is rejected with 400 before any provider call.
+
+Responses now include `forecasts`, computed from the version's metric buckets independently of provider output. Each forecast includes `metric`, `predictedMean`, `forecastTimestamp`, `horizonSeconds`, `observations`, `slopePerHour`, `residualStdDev`, `method`, and `limitations`. Linear least-squares extrapolation needs at least six buckets and uses at most the latest 24; its horizon is one median bucket interval. It is not backtested and does not establish causality. Accuracy-like rates are bounded to [0,1] and latency to nonnegative values. Empty/sparse history yields an empty forecast list. Summaries weight their overall mean by each bucket's measurement count.
+
+In live mode, metric summaries, forecasts, and explicit model context are sent to OpenAI for interpretation, tuning experiments, performance tradeoffs and error-debugging checks. Numeric forecasts returned to clients are the backend's computed values, not provider-generated numbers. Demo mode includes the same forecasts and a labeled local summary, without calling OpenAI.
