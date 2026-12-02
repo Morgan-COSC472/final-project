@@ -13,6 +13,8 @@ export OPENAI_API_KEY=...        # required for real calls; without it the route
 export OPENAI_MODEL=gpt-4o-mini  # optional, this is the default
 python app.py                    # listens on PORT (default 5003, matches the Vite proxy)
 ```
+Alternatively `export OPENAI_API_KEY=...` — required for real calls; without it the route returns 503.
+Never commit `OPENAI_API_KEY`; use CI secrets (e.g. GitHub Actions `secrets.OPENAI_API_KEY`) for staging.
 
 Environment variables:
 
@@ -44,3 +46,10 @@ context (no metrics), and provider failure:
 ```bash
 python -m pytest tests/ -q
 ```
+## Testing locally without an API key
+- Run the pytest suite above — it mocks OpenAI, no key needed.
+- The frontend demo needs no key either: keep `VITE_USE_MOCKS=true` in `frontend/.env` and the
+  Insights panel shows a deterministic mock answer.
+- To exercise the real OpenAI call locally, put your own key in a gitignored `services/insights/.env`
+  (see `.env.example`). Never commit keys; in CI use a GitHub Actions secret (`secrets.OPENAI_API_KEY`)
+  — repo secrets are write-only and teammates cannot view the value, only use it in workflow runs.
