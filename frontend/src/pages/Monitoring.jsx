@@ -28,12 +28,12 @@ export default function Monitoring() {
   return (
     <>
       <PageHeader title="Monitoring & Insights" subtitle={`Performance by version. Refreshes every ${REFRESH_MS / 1000} seconds.`}>
-        <div className="flex gap-2">
+        <div className="flex w-full min-w-0 flex-wrap gap-2 lg:w-auto">
           <select
             data-testid="metric-version-select"
             value={versionId ?? ''}
             onChange={(e) => setVersionId(e.target.value)}
-            className="rounded-md border border-slate-300 px-3 py-1.5 text-sm"
+            className="min-w-0 max-w-full rounded-md border border-slate-300 px-3 py-1.5 text-sm"
           >
             {versions?.map((v) => <option key={v.versionId} value={v.versionId}>{v.versionId} ({v.status})</option>)}
           </select>
@@ -41,7 +41,7 @@ export default function Monitoring() {
             data-testid="metric-name-select"
             value={metric}
             onChange={(e) => setMetric(e.target.value)}
-            className="rounded-md border border-slate-300 px-3 py-1.5 text-sm"
+            className="min-w-0 max-w-full rounded-md border border-slate-300 px-3 py-1.5 text-sm"
           >
             {METRICS.map((m) => <option key={m} value={m}>{m}</option>)}
           </select>

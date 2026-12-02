@@ -7,10 +7,10 @@ const STORAGE_KEY = 'mlaa.board.v1'
 const slug = (s) => s.toLowerCase().replace(/\s+/g, '-')
 
 const seed = [
-  { id: 't1', title: 'Clean review dataset', column: 'Data Prep' },
+  { id: 't1', title: 'Prepare mammographic dataset', column: 'Data Prep' },
   { id: 't2', title: 'Train v3 (tuned LR)', column: 'Training' },
   { id: 't3', title: 'Compare v2 vs v3 F1', column: 'Evaluation' },
-  { id: 't4', title: 'sentiment-clf v2', column: 'Deployed' },
+  { id: 't4', title: 'Review active model release', column: 'Deployed' },
 ]
 
 function loadTasks() {

@@ -1,0 +1,3 @@
+-r services/registry/requirements-dev.txt
+python-dotenv==1.2.1
+selenium==4.39.0

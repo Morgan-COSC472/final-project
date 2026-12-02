@@ -1,0 +1,73 @@
+name: MLAA integration
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  services:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+      - run: pip install -r requirements-dev.txt
+      - run: python infra/check.py
+  browser:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+        browser: [chrome, firefox]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: pip install -r requirements-dev.txt
+      - run: npm ci && npm run build
+        working-directory: frontend
+      - uses: browser-actions/setup-chrome@v2
+        id: chrome
+        if: matrix.browser == 'chrome'
+      - uses: browser-actions/setup-firefox@v1
+        id: firefox
+        if: matrix.browser == 'firefox'
+      - name: Start disposable local stack
+        run: |
+          mkdir -p var
+          python infra/dev.py --demo > var/stack.log 2>&1 &
+          echo $! > var/stack.pid
+          for i in $(seq 1 60); do
+            if curl --fail --silent http://127.0.0.1:5173/ > /dev/null; then exit 0; fi
+            sleep 1
+          done
+          cat var/stack.log
+          exit 1
+        env:
+          REGISTRY_DATA_DIR: ${{ runner.temp }}/mlaa-registry
+          REGISTRY_INCOMING_DIR: ${{ runner.temp }}/mlaa-incoming
+          MONITORING_DATABASE: ${{ runner.temp }}/mlaa-metrics.sqlite3
+      - run: python -m pytest tests/e2e -q
+        env:
+          SELENIUM_BROWSER: ${{ matrix.browser }}
+          CHROME_BINARY: ${{ steps.chrome.outputs.chrome-path }}
+          FIREFOX_BINARY: ${{ steps.firefox.outputs.firefox-path }}
+      - name: Stop local stack
+        if: always()
+        run: |
+          if [ -f var/stack.pid ]; then kill -INT "$(cat var/stack.pid)" || true; fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: browser-${{ matrix.os }}-${{ matrix.browser }}
+          path: |
+            var/screenshots/
+            var/stack.log

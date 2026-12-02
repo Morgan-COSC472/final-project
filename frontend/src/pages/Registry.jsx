@@ -55,7 +55,7 @@ export default function Registry() {
               data-testid="register-artifact-uri"
               value={form.artifactUri}
               onChange={(e) => setForm({ ...form, artifactUri: e.target.value })}
-              placeholder="s3://mlaa-artifacts/sentiment-clf/v3.joblib"
+              placeholder="artifact:///demo-v1.joblib"
               className="mt-1 w-full rounded-md border border-slate-300 px-3 py-1.5 font-mono text-xs"
             />
           </label>
