@@ -28,11 +28,14 @@ export default function Layout() {
             </NavLink>
           ))}
         </nav>
+        {import.meta.env.VITE_DEMO_MODE === 'true' && (
+          <p data-testid="demo-mode" className="mt-4 rounded bg-amber-50 p-2 text-xs text-amber-800">Demo: synthetic models and metrics. Assistant uses a local summary.</p>
+        )}
         {usingMocks && (
           <p data-testid="mock-mode" className="mt-4 rounded bg-amber-50 px-2 py-1 text-xs text-amber-700">Mock data mode</p>
         )}
       </aside>
-      <main className="flex-1 p-4 md:p-6">
+      <main className="min-w-0 flex-1 p-4 md:p-6">
         <Outlet />
       </main>
     </div>

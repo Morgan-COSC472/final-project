@@ -24,3 +24,11 @@ The registry service is implemented on port 5001. See [its startup and model exp
 - Version lists use `{"versions":[...]}`. Deployment lists keep `activeVersionId` and `history`; `environment` is staging. Deploy/rollback return 201 on success; receipts retain `deploymentId`, `status`, and `activeVersionId`, plus `versionId`, `action`, and timestamps. IDs are opaque; do not assume `v1`/`v2` numbering.
 - Deployment validates the bundle with a real sample prediction before committing the active pointer. Artifact failures return 503, leave the previous version active, and record a failed attempt. Invalid transitions return 409 without adding an attempted release. Rollback requires a successful prior release of the same model/version.
 - `REGISTRY_API_TOKEN`, if configured, requires a bearer token except for health. Additional errors: 401 for invalid token and 413 for a body over 1 MiB. Predictions accept at most 1000 rows of finite numeric values and exact stored feature names. The current React client uses the token-free local Vite proxy; external hosting needs gateway authentication.
+
+## Integrated application
+
+- `GET /models/{modelId}/schema` (registry) returns the active version's `versionId`, `featureNames`, and `sampleInput`; 409 if no version is active. The UI uses it to build the prediction form.
+- When `MONITORING_URL` is configured, successful predictions post best-effort `latency_ms` metrics tagged with the **served** version ID. Monitoring failure does not fail predictions. Latency covers artifact loading and inference, not telemetry delivery.
+- Monitoring persists metrics in SQLite at `MONITORING_DATABASE`. NaN/infinite/oversized numeric values are rejected. Lists/filters remain compatible with the original contract.
+- Demo seeding maps the sample metric fixtures to registry-generated version UUIDs; it does not assume `v1`/`v2` IDs. Prediction accuracy requires labeled evaluation measurements; only latency is automatic.
+- `INSIGHTS_MODE=demo` explicitly selects a local summary with `mode: "demo"`; all other modes use OpenAI. The launcher uses this only with `--demo` and labels the frontend. The local summary reads the same monitoring API as the OpenAI path.

@@ -12,3 +12,5 @@ __pycache__/
 # Local registry state and trusted model exports
 services/registry/var/
 services/registry/incoming/
+services/monitoring/var/
+var/

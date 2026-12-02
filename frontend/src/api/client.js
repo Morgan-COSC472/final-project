@@ -4,8 +4,8 @@ import { ApiError } from './errors.js'
 export { ApiError }
 
 const env = import.meta.env
-const USE_MOCKS = env.VITE_USE_MOCKS !== 'false'
-export const MODEL_ID = env.VITE_MODEL_ID ?? 'sentiment-clf'
+const USE_MOCKS = env.VITE_USE_MOCKS === 'true'
+export const MODEL_ID = env.VITE_MODEL_ID ?? 'mammographic-demo'
 const REGISTRY = env.VITE_REGISTRY_URL ?? '/api/registry'
 const MONITORING = env.VITE_MONITORING_URL ?? '/api/monitoring'
 const INSIGHTS = env.VITE_INSIGHTS_URL ?? '/api/insights'
@@ -41,6 +41,9 @@ const realApi = {
     request(REGISTRY, `/models/${m}/deployments`, { method: 'POST', body: { versionId } }),
   rollback: (versionId) =>
     request(REGISTRY, `/models/${m}/rollback`, { method: 'POST', body: { versionId } }),
+
+  getSchema: () => request(REGISTRY, `/models/${m}/schema`),
+  predict: (instances) => request(REGISTRY, `/models/${m}/predict`, { method: 'POST', body: { instances } }),
 
   getMetrics: async ({ versionId, name, from, to }) =>
     list(await request(MONITORING, `/models/${m}/metrics`, { query: { versionId, name, from, to } }), 'buckets'),

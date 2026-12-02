@@ -171,3 +171,16 @@ def test_demo_fixtures_have_expected_shape():
         assert isinstance(p["value"], (int, float))
     assert {p["versionId"] for p in points} == {"v1", "v2"}
     assert {p["name"] for p in points} == {"accuracy", "latency_ms"}
+
+
+def test_metrics_survive_restart(tmp_path):
+    database = tmp_path / 'metrics.sqlite3'
+    first = create_app(MetricStore(database)).test_client()
+    post(first, {'modelId': 'm', 'versionId': 'real-uuid', 'name': 'accuracy', 'value': 0.9})
+    second = create_app(MetricStore(database)).test_client()
+    assert second.get('/models/m/metrics?versionId=real-uuid').json['buckets'][0]['mean'] == 0.9
+
+
+@pytest.mark.parametrize('value', [float('nan'), float('inf'), 10**400])
+def test_non_finite_metrics_are_rejected(client, value):
+    assert post(client, {'modelId': 'm', 'versionId': 'v', 'name': 'accuracy', 'value': value}).status_code == 400

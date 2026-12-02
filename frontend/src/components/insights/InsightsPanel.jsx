@@ -35,7 +35,7 @@ export default function InsightsPanel({ versionId }) {
           value={question}
           onChange={(e) => setQuestion(e.target.value)}
           placeholder={`Ask about ${versionId ?? 'this version'}…`}
-          className="flex-1 rounded-md border border-slate-300 px-3 py-1.5 text-sm"
+          className="min-w-0 flex-1 rounded-md border border-slate-300 px-3 py-1.5 text-sm"
         />
         <button
           data-testid="insights-submit"

@@ -1,6 +1,9 @@
 import os
+import math
+from pathlib import Path
 
 from flask import Flask, jsonify, request
+from werkzeug.exceptions import HTTPException
 
 from store import DEFAULT_BUCKET_SECONDS, MetricStore, parse_timestamp
 
@@ -11,7 +14,13 @@ def error_response(status, code, message):
 
 def create_app(store=None):
     app = Flask(__name__)
-    app.config["metric_store"] = store or MetricStore()
+    app.config['MAX_CONTENT_LENGTH'] = 1024 * 1024
+    app.config["metric_store"] = store if store is not None else MetricStore(
+        os.environ.get('MONITORING_DATABASE', str(Path(__file__).parent / 'var/metrics.sqlite3')))
+
+    @app.errorhandler(HTTPException)
+    def http_error(exc):
+        return error_response(exc.code, exc.name.lower().replace(' ', '_'), exc.description)
 
     @app.errorhandler(404)
     def not_found(_e):
@@ -47,6 +56,12 @@ def create_app(store=None):
             return error_response(400, "bad_request", "name is required")
         if isinstance(value, bool) or not isinstance(value, (int, float)):
             return error_response(400, "bad_request", "value must be a number")
+
+        try:
+            if not math.isfinite(value):
+                raise ValueError('value must be finite')
+        except (OverflowError, ValueError):
+            return error_response(400, 'bad_request', 'value must be finite')
 
         try:
             timestamp = parse_timestamp(body["timestamp"]) if body.get("timestamp") else None

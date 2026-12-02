@@ -2,6 +2,7 @@ import json
 import os
 
 from flask import Flask, jsonify, request
+from werkzeug.exceptions import HTTPException
 
 import monitoring_client
 import openai_client
@@ -34,6 +35,11 @@ def create_app(ask_json=None, fetch_buckets=None):
     fetch_buckets = fetch_buckets or monitoring_client.fetch_buckets
 
     app = Flask(__name__)
+    app.config['MAX_CONTENT_LENGTH'] = 1024 * 1024
+
+    @app.errorhandler(HTTPException)
+    def http_error(exc):
+        return error_response(exc.code, exc.name.lower().replace(' ', '_'), exc.description)
 
     @app.errorhandler(404)
     def not_found(_e):
@@ -78,6 +84,17 @@ def create_app(ask_json=None, fetch_buckets=None):
                           "Submit metrics for this version first.",
                 "evidence": [],
                 "recommendations": [],
+            })
+
+        if os.environ.get('INSIGHTS_MODE') == 'demo':
+            return jsonify({
+                'mode': 'demo',
+                'answer': 'Demo summary from the monitoring API; no OpenAI request was made. '
+                          'These observations alone do not establish the cause of a performance change.',
+                'evidence': [{'metric': s['metric'], 'versionId': version_id, 'window': s['window'],
+                              'detail': f"First bucket {s['firstMean']:.4f}, latest {s['lastMean']:.4f}, delta {s['delta']:+.4f}; {s['totalCount']} measurements."}
+                             for s in summaries],
+                'recommendations': ['Compare recent labeled evaluation data with training data before changing hyperparameters.'],
             })
 
         user_prompt = build_user_prompt(model_id, version_id, summaries, question.strip())

@@ -2,7 +2,7 @@ import json
 import os
 import urllib.error
 import urllib.request
-from urllib.parse import urlencode
+from urllib.parse import urlencode, quote
 
 DEFAULT_MONITORING_URL = "http://localhost:5002"
 TIMEOUT_SECONDS = 10
@@ -15,13 +15,15 @@ class MonitoringUnavailable(Exception):
 def fetch_buckets(model_id, *, version_id=None, name=None, base_url=None, timeout=TIMEOUT_SECONDS):
     base_url = (base_url or os.environ.get("MONITORING_URL") or DEFAULT_MONITORING_URL).rstrip("/")
     query = urlencode({k: v for k, v in {"versionId": version_id, "name": name}.items() if v})
-    url = f"{base_url}/models/{model_id}/metrics" + (f"?{query}" if query else "")
+    url = f"{base_url}/models/{quote(model_id, safe='')}/metrics" + (f"?{query}" if query else "")
     try:
         with urllib.request.urlopen(url, timeout=timeout) as res:
             body = json.loads(res.read().decode())
     except (urllib.error.URLError, TimeoutError, json.JSONDecodeError) as e:
         raise MonitoringUnavailable(f"monitoring service unreachable: {e}") from e
-    return body.get("buckets", [])
+    if not isinstance(body, dict) or not isinstance(body.get('buckets'), list):
+        raise MonitoringUnavailable('monitoring returned an invalid response')
+    return body['buckets']
 
 
 def summarize(buckets):

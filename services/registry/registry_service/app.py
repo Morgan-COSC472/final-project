@@ -4,6 +4,7 @@ import os
 import re
 import sqlite3
 import subprocess
+import time
 from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
@@ -12,6 +13,7 @@ from uuid import uuid4
 from flask import Flask, jsonify, request
 from werkzeug.exceptions import HTTPException
 
+from .monitoring import record_latency
 from .artifacts import ArtifactError, load_bundle, predict, snapshot
 
 SCHEMA = '''
@@ -53,6 +55,7 @@ def create_app(config=None):
         INCOMING_DIR=os.environ.get('REGISTRY_INCOMING_DIR', base / 'incoming'),
         GIT_REPO=os.environ.get('REGISTRY_GIT_REPO', base.parents[1]),
         API_TOKEN=os.environ.get('REGISTRY_API_TOKEN', ''),
+        MONITORING_URL=os.environ.get('MONITORING_URL', ''),
         MAX_CONTENT_LENGTH=1024 * 1024,
         MAX_ARTIFACT_BYTES=64 * 1024 * 1024,
     )
@@ -213,8 +216,19 @@ def create_app(config=None):
     def rollback(model_id):
         return release(model_id, 'rollback')
 
+    @app.get('/models/<model_id>/schema')
+    def schema(model_id):
+        with db() as conn:
+            active = conn.execute('SELECT versionId FROM active WHERE modelId=?', (model_id,)).fetchone()
+            if not active:
+                raise ApiError(409, 'no_active_version', 'Deploy a model version first')
+            row = version(conn, model_id, active['versionId'])
+        bundle = load_bundle(app.config['ARTIFACT_DIR'], row['artifactSha256'])
+        return jsonify(versionId=row['versionId'], featureNames=bundle['featureNames'], sampleInput=bundle['sampleInput'])
+
     @app.post('/models/<model_id>/predict')
     def inference(model_id):
+        started = time.perf_counter()
         data = body()
         with db() as conn:
             active = conn.execute('SELECT versionId FROM active WHERE modelId=?', (model_id,)).fetchone()
@@ -223,6 +237,11 @@ def create_app(config=None):
             row = version(conn, model_id, active['versionId'])
         bundle = load_bundle(app.config['ARTIFACT_DIR'], row['artifactSha256'])
         result = predict(bundle, data.get('instances'))
+        try:
+            record_latency(app.config['MONITORING_URL'], model_id, row['versionId'],
+                           (time.perf_counter() - started) * 1000, now())
+        except Exception:
+            app.logger.warning('Latency metric delivery failed; prediction remains available')
         return jsonify(modelId=model_id, versionId=row['versionId'], commitSha=row['commitSha'], **result)
 
     return app

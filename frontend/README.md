@@ -1,17 +1,10 @@
-# frontend
+# Frontend
 
-React and Tailwind application shell, workflow board, and dashboard views.
+React, Tailwind, D3, model releases, predictions and AI insights.
 
-## Run it
-Needs Node.js 18 or newer.
-```bash
-cd frontend
-cp .env.example .env      # Windows PowerShell: Copy-Item .env.example .env
-npm install
-npm run dev               # http://localhost:5173
-```
-With `VITE_USE_MOCKS=true` (the default), the app runs on in-memory fake data that follows
-[the API contract](../docs/api-contract.md), so no service has to be running.
+Use the [root quick start](../README.md) to start the connected app: `python infra/dev.py --demo`. The launcher disables mocks and wires all three service proxies. For frontend-only development, `npm ci && npm run dev`; APIs must already run on ports 5001–5003. Mock mode requires explicitly setting `VITE_USE_MOCKS=true` in `frontend/.env`. The default model is `mammographic-demo`.
+
+Node.js 22+ is recommended. `npm run build` creates the production assets; preview/production hosting needs a reverse proxy for `/api/*` (Vite's dev proxy is not bundled).
 
 ## Layout
 ```
@@ -25,13 +18,13 @@ src/
   pages/Registry         register a version (commitSha + artifactUri) and list versions
   pages/Deployments      deploy, roll back to an earlier deployment, release history
   pages/Monitoring       hosts the metrics chart and insights panel
-  components/charts/MetricsChart.jsx         monitoring owner: D3 chart goes here
+  components/charts/MetricsChart.jsx         implemented D3 time series
   components/insights/InsightsPanel.jsx      insights owner: assistant panel
 ```
 
 ## For the registry, monitoring, and insights owners
 - Each service gets its own dev-proxy prefix: `/api/registry`, `/api/monitoring`, `/api/insights`.
-  Local ports are placeholders (5001 to 5003) in `vite.config.js`. Change them once the team agrees.
+  Local ports default to 5001 to 5003 in `vite.config.js`. Change them once the team agrees.
 - Field names are inferred from the contract in camelCase (`versionId`, `commitSha`, `artifactUri`,
   `createdAt`, `activeVersionId`, `deploymentId`). If a service uses different names, update
   `src/api/client.js` and the contract doc in the same PR.
@@ -41,9 +34,9 @@ src/
   - What shape do `evidence` items in `POST /insights` have?
   - Which metric names will we use? The placeholders are `accuracy` and `latency_ms`.
 
-## For monitoring (D3)
+## Monitoring (D3)
 Open `src/components/charts/MetricsChart.jsx`. It receives `buckets` (`[{ timestamp, mean, count }]`)
-and `metric`. Replace the placeholder table with D3 (`d3` is already installed). The page re-fetches
+and `metric`. The D3 chart is connected to the monitoring API. The page re-fetches
 every 10 seconds, so redraw cleanly when `buckets` changes.
 
 ## Selenium selectors (for the integration owner)

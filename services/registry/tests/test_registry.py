@@ -221,3 +221,21 @@ def test_concurrent_registration_same_snapshot(setup):
     assert len({v['versionId'] for v in versions}) == 3
     assert len({v['artifactSha256'] for v in versions}) == 1
     assert len(list(config['ARTIFACT_DIR'].iterdir())) == 1
+
+
+def test_schema_and_latency_delivery_failure(setup, monkeypatch):
+    import registry_service.app as module
+    app, config, sha = setup
+    client = app.test_client()
+    assert client.get('/models/demo/schema').status_code == 409
+    row = register(client, config, sha)
+    client.post('/models/demo/deployments', json={'versionId': row['versionId']})
+    assert client.get('/models/demo/schema').json == dict(versionId=row['versionId'], featureNames=['a', 'b'], sampleInput=[[0, 0]])
+    calls = []
+    def unavailable(*args):
+        calls.append(args)
+        raise OSError('offline')
+    monkeypatch.setattr(module, 'record_latency', unavailable)
+    assert client.post('/models/demo/predict', json={'instances': [[0, 0]]}).status_code == 200
+    assert calls[0][2] == row['versionId']
+    assert calls[0][3] >= 0

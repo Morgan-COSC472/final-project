@@ -4,9 +4,9 @@ import tailwindcss from '@tailwindcss/vite'
 
 
 const SERVICES = {
-  registry: 'http://localhost:5001',
-  monitoring: 'http://localhost:5002',
-  insights: 'http://localhost:5003',
+  registry: process.env.REGISTRY_URL || 'http://127.0.0.1:5001',
+  monitoring: process.env.MONITORING_URL || 'http://127.0.0.1:5002',
+  insights: process.env.INSIGHTS_URL || 'http://127.0.0.1:5003',
 }
 
 

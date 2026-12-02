@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { api } from '../api/client.js'
 import { useReleases } from '../hooks/useReleases.js'
 import PageHeader from '../components/PageHeader.jsx'
+import PredictionPanel from '../components/PredictionPanel.jsx'
 import StatusBadge from '../components/StatusBadge.jsx'
 
 export default function Deployments() {
@@ -50,10 +51,10 @@ export default function Deployments() {
 
       {versions && (
         <>
-          <div className="mb-6 grid gap-4 md:grid-cols-2">
+          <div className="mb-6 grid grid-cols-1 gap-4 md:grid-cols-2">
             <div className="rounded-lg bg-white p-4 shadow-sm">
               <p className="text-sm text-slate-500">Active on staging</p>
-              <p data-testid="active-version" className="text-xl font-semibold">{active?.versionId ?? '—'}</p>
+              <p data-testid="active-version" className="break-all text-xl font-semibold">{active?.versionId ?? '—'}</p>
               {active && <p className="font-mono text-xs text-slate-400">{active.commitSha}</p>}
             </div>
             <div className="rounded-lg bg-white p-4 shadow-sm">
@@ -64,7 +65,7 @@ export default function Deployments() {
                   value={rollbackTarget}
                   onChange={(e) => setRollbackTarget(e.target.value)}
                   disabled={!rollbackOptions.length}
-                  className="flex-1 rounded-md border border-slate-300 px-3 py-1.5 text-sm"
+                  className="min-w-0 flex-1 rounded-md border border-slate-300 px-3 py-1.5 text-sm"
                 >
                   {!rollbackOptions.length && <option value="">No earlier deployments</option>}
                   {rollbackOptions.map((v) => <option key={v.versionId} value={v.versionId}>{v.versionId} ({v.commitSha})</option>)}
@@ -81,12 +82,14 @@ export default function Deployments() {
             </div>
           </div>
 
+          <PredictionPanel activeVersionId={deployments.activeVersionId} />
+
           <h3 className="mb-2 font-semibold">Versions</h3>
-          <div className="mb-6 grid gap-3 md:grid-cols-2 lg:grid-cols-3">
+          <div className="mb-6 grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
             {versions.map((v) => (
               <div key={v.versionId} className="rounded-lg bg-white p-4 shadow-sm">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="font-medium">{v.versionId}</span>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="break-all font-medium">{v.versionId}</span>
                   <StatusBadge status={v.status} />
                 </div>
                 <p className="mt-1 font-mono text-xs text-slate-400">{v.commitSha}</p>

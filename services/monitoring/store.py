@@ -1,4 +1,7 @@
 import math
+import sqlite3
+import threading
+from pathlib import Path
 from datetime import datetime, timezone
 
 DEFAULT_BUCKET_SECONDS = 3600
@@ -22,8 +25,15 @@ def iso(dt):
 
 
 class MetricStore:
-    def __init__(self):
+    def __init__(self, database=None):
         self._points = []
+        self._lock = threading.Lock()
+        self.database = Path(database) if database else None
+        if self.database:
+            self.database.parent.mkdir(parents=True, exist_ok=True)
+            with sqlite3.connect(self.database) as db:
+                db.execute('CREATE TABLE IF NOT EXISTS metrics (modelId TEXT, versionId TEXT, name TEXT, value REAL, timestamp TEXT)')
+                db.execute('CREATE INDEX IF NOT EXISTS metrics_lookup ON metrics(modelId, versionId, name, timestamp)')
 
     def add(self, model_id, version_id, name, value, timestamp):
         record = {
@@ -33,11 +43,23 @@ class MetricStore:
             "value": float(value),
             "timestamp": iso(timestamp),
         }
-        self._points.append({**record, "_ts": timestamp})
+        if self.database:
+            with sqlite3.connect(self.database, timeout=30) as db:
+                db.execute('INSERT INTO metrics VALUES (?,?,?,?,?)', tuple(record.values()))
+        else:
+            with self._lock:
+                self._points.append({**record, "_ts": timestamp})
         return record
 
     def query(self, model_id, version_id=None, name=None, start=None, end=None, bucket_seconds=DEFAULT_BUCKET_SECONDS):
-        points = [p for p in self._points if p["modelId"] == model_id]
+        if self.database:
+            with sqlite3.connect(self.database, timeout=30) as db:
+                db.row_factory = sqlite3.Row
+                points = [dict(row) for row in db.execute('SELECT * FROM metrics WHERE modelId=?', (model_id,))]
+            points = [{**p, '_ts': parse_timestamp(p['timestamp'])} for p in points]
+        else:
+            with self._lock:
+                points = [p for p in self._points if p['modelId'] == model_id]
         if version_id is not None:
             points = [p for p in points if p["versionId"] == version_id]
         if name is not None:
