@@ -39,7 +39,7 @@ export default function PredictionPanel({ activeVersionId, labelFor = (id) => id
     setBusy(true); setError(null); setResult(null)
     try {
       const row = schema.featureNames.map((n) => Number(values[n]))
-      if (row.some((x) => !Number.isFinite(x))) throw new Error('Fill in every field with a number.')
+      if (schema.featureNames.some((name) => !String(values[name] ?? '').trim()) || row.some((x) => !Number.isFinite(x))) throw new Error('Fill in every field with a number.')
       setResult(await api.predict([row]))
     } catch (err) { setError(err.message) }
     finally { setBusy(false) }
@@ -103,7 +103,7 @@ export default function PredictionPanel({ activeVersionId, labelFor = (id) => id
         <div data-testid="prediction-result" className="mt-4 rounded-md border border-slate-200 p-3 text-sm">
           <p className="text-lg">
             Prediction: <strong className={friendly && prediction === 1 ? 'text-red-700' : 'text-green-700'}>{answer}</strong>
-            {confidence != null && <span className="text-slate-500"> ({Math.round(confidence * 100)}% confident)</span>}
+            {confidence != null && <span className="text-slate-500"> ({Math.round(confidence * 100)}% estimated class probability)</span>}
           </p>
           {/* Selenium compares prediction-version's text to the raw version ID. Keep it ID-only. */}
           <p className="mt-1 break-all text-slate-600">

@@ -109,7 +109,7 @@ def create_app(ask_json=None, fetch_buckets=None):
             return jsonify({
                 'mode': 'demo',
                 'forecasts': forecasts,
-                'answer': 'Demo summary from the monitoring API; no OpenAI request was made. '
+                'answer': 'Local summary from the monitoring API; no OpenAI request was made. '
                           'These observations alone do not establish the cause of a performance change.',
                 'evidence': [{'metric': s['metric'], 'versionId': version_id, 'window': s['window'],
                               'detail': f"First bucket {s['firstMean']:.4f}, latest {s['lastMean']:.4f}, delta {s['delta']:+.4f}; {s['totalCount']} measurements."}

@@ -8,4 +8,4 @@ Source: M. Elter, R. Schulz-Wendtland, T. Wittenberg (2007). Mammographic Mass [
 UCI Machine Learning Repository. https://doi.org/10.24432/C53K6Z (CC BY 4.0).
 
 `services/registry/scripts/train_team_models.py` trains the team's SVM and XGBoost from this file,
-repeating the notebook's cleaning and settings. `python infra/dev.py --real` runs it automatically.
+using the notebook's curated subset and fixed split, with imputation/scaling fitted on training data only. `python infra/dev.py --real` runs it automatically.

@@ -78,9 +78,9 @@ export default function InsightsPanel({ versionId, versionLabel }) {
         <div data-testid="insights-answer" className="mt-4 space-y-3 text-sm">
           <p>{result.answer}</p>
           {result.forecasts?.length > 0 && <div data-testid="insights-forecasts">
-            <p className="font-medium text-slate-600">Rough prediction for the next hour</p>
+            <p className="font-medium text-slate-600">Exploratory next-bucket forecast</p>
             <ul className="list-disc pl-5 text-slate-600">{result.forecasts.map((f) =>
-              <li key={f.metric}>Next {f.metric === 'accuracy' ? 'accuracy' : metricLabel(f.metric).toLowerCase()} reading: about {formatMetric(f.metric, f.predictedMean)} around {new Date(f.forecastTimestamp).toLocaleString()} (based on {f.observations} hours of data)</li>)}</ul>
+              <li key={f.metric}>Next {f.metric === 'accuracy' ? 'accuracy' : metricLabel(f.metric).toLowerCase()} reading: about {formatMetric(f.metric, f.predictedMean)} around {new Date(f.forecastTimestamp).toLocaleString()} (based on {f.observations} metric buckets)</li>)}</ul>
             <p className="mt-1 text-xs text-slate-500">This just extends the recent trend line. It's a rough guess, not a guarantee, and it doesn't explain why anything changed.</p>
           </div>}
           {result.evidence?.length > 0 && (

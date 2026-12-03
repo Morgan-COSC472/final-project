@@ -1,0 +1,39 @@
+name: Build static preview
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install selenium==4.39.0 pytest==8.4.2
+      - run: npm ci && npm run build
+        working-directory: frontend
+        env:
+          VITE_BASE_PATH: /mlaa-preview/
+          VITE_PAGES_PREVIEW: 'true'
+          VITE_USE_MOCKS: 'true'
+          VITE_MODEL_ID: preview-model
+      - run: |
+          mkdir -p var/site/mlaa-preview
+          cp -R frontend/dist/. var/site/mlaa-preview/
+          python -m http.server 4173 --bind 127.0.0.1 --directory var/site > var/preview.log 2>&1 &
+          python -m pytest tests/e2e/test_pages_preview.py -q
+        env:
+          MLAA_PREVIEW_URL: http://127.0.0.1:4173/mlaa-preview/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: static-preview
+          path: frontend/dist

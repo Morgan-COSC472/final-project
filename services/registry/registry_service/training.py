@@ -3,9 +3,8 @@
 Only numbers and fixed choices come from the browser. The server trains on the team's own dataset
 with this trusted code, so no model file is ever uploaded (model files can run code when opened).
 
-Data preparation and the train/test split repeat ML_Project_Dataset_1.ipynb exactly (the same steps as
-scripts/train_team_models.py), so every version is scored on the same 119 held-out cases and the
-scores compare fairly.
+Uses the notebook's curated subset and fixed split. Imputation/scaling are fitted on training data
+only, including inside cross-validation. The baseline script uses these same helpers.
 """
 import math
 
@@ -38,7 +37,7 @@ DEFAULTS = {
 
 def validate(algorithm, settings):
     """Return (algorithm, clean settings) or raise ValueError with a message for the user."""
-    if algorithm not in SETTINGS:
+    if not isinstance(algorithm, str) or algorithm not in SETTINGS:
         raise ValueError('algorithm must be "svm" or "xgboost"')
     if not isinstance(settings, dict):
         raise ValueError('hyperparameters must be an object')
@@ -52,7 +51,11 @@ def validate(algorithm, settings):
             if value not in rule[0]:
                 raise ValueError(f'{name} must be one of: {", ".join(rule[0])}')
         else:
-            if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
+            try:
+                valid = not isinstance(value, bool) and isinstance(value, (int, float)) and math.isfinite(value)
+            except OverflowError:
+                valid = False
+            if not valid:
                 raise ValueError(f'{name} must be a number')
             if kind == 'integer':
                 if value != int(value):
@@ -67,18 +70,27 @@ def validate(algorithm, settings):
     return algorithm, clean
 
 
-def load_split(path):
-    """The notebook's cleaning and its stratified 80/20 split (random_state=42)."""
-    from sklearn.model_selection import train_test_split
-    df = pd.read_csv(path, names=FEATURES + [TARGET], na_values='?')
-    df = df.drop_duplicates().copy()
+def load_and_clean(path):
+    """Reproduce the notebook's curated subset; keep missing features for train-only imputation."""
+    df = pd.read_csv(path, names=FEATURES + [TARGET], na_values='?').drop_duplicates().copy()
     df.loc[df['BI-RADS'] == 55, 'BI-RADS'] = np.nan
     conflict = df.groupby(FEATURES, dropna=False)[TARGET].transform('nunique') > 1
-    df = df[~conflict].copy()
-    df['Age'] = df['Age'].fillna(df['Age'].median())
-    for column in ['BI-RADS', 'Shape', 'Margin', 'Density']:
-        df[column] = df[column].fillna(df[column].mode()[0])
+    return df[~conflict].copy()
+
+
+def load_split(path):
+    from sklearn.model_selection import train_test_split
+    df = load_and_clean(path)
     return train_test_split(df[FEATURES], df[TARGET], test_size=0.20, random_state=42, stratify=df[TARGET])
+
+
+def preprocessing():
+    from sklearn.compose import ColumnTransformer
+    from sklearn.impute import SimpleImputer
+    return ColumnTransformer([
+        ('age', SimpleImputer(strategy='median'), ['Age']),
+        ('codes', SimpleImputer(strategy='most_frequent'), ['BI-RADS', 'Shape', 'Margin', 'Density']),
+    ], verbose_feature_names_out=False).set_output(transform='pandas')
 
 
 def build(algorithm, settings):
@@ -87,7 +99,7 @@ def build(algorithm, settings):
         from sklearn.preprocessing import StandardScaler
         from sklearn.svm import SVC
         weight = None if settings['class_weight'] == 'none' else settings['class_weight']
-        model = Pipeline([('scaler', StandardScaler()),
+        model = Pipeline([('preprocess', preprocessing()), ('scaler', StandardScaler()),
                           ('classifier', SVC(kernel=settings['kernel'], C=settings['C'], class_weight=weight,
                                              probability=True, random_state=42))])
         return model, f"SVM ({settings['kernel']} kernel)"
@@ -96,7 +108,8 @@ def build(algorithm, settings):
     model = XGBClassifier(n_estimators=settings['n_estimators'], max_depth=settings['max_depth'],
                           learning_rate=settings['learning_rate'], scale_pos_weight=settings['scale_pos_weight'],
                           random_state=42, eval_metric='logloss', n_jobs=1)
-    return model, f'XGBoost {xgboost.__version__}'
+    from sklearn.pipeline import Pipeline
+    return Pipeline([('preprocess', preprocessing()), ('classifier', model)]), f'XGBoost {xgboost.__version__}'
 
 
 def score(model, x_test, y_test):

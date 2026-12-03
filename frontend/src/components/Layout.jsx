@@ -37,7 +37,7 @@ export default function Layout() {
           <p data-testid="demo-mode" className="mt-4 rounded bg-amber-50 p-2 text-xs text-amber-800">Demo: synthetic models and metrics. Assistant uses a local summary.</p>
         )}
         {usingMocks && (
-          <p data-testid="mock-mode" className="mt-4 rounded bg-amber-50 px-2 py-1 text-xs text-amber-700">Mock data mode</p>
+          <p data-testid="mock-mode" className="mt-4 rounded bg-amber-50 px-2 py-1 text-xs text-amber-700">Interactive preview: simulated releases and charts. Training, model inference, and OpenAI require the local Python services. Changes reset when this page reloads.</p>
         )}
       </aside>
       <main className="min-w-0 flex-1 p-4 md:p-6">

@@ -16,7 +16,7 @@ const ALGORITHMS = {
       { key: 'learning_rate', label: 'Learning rate', type: 'number', min: 0.01, max: 1, step: 0.01, value: 0.1,
         hint: 'How strongly each tree corrects the last. Smaller is more careful and usually needs more trees. Grace used 0.1.' },
       { key: 'scale_pos_weight', label: 'Cancer weight', type: 'number', min: 0.5, max: 5, step: 0.1, value: 1,
-        hint: 'How much a missed cancer counts while training. Above 1 catches more cancers but raises more false alarms. Grace used 1.' },
+        hint: 'How much a missed cancer counts while training. Above 1 gives positive cases more weight; compare measured recall and precision. Grace used 1.' },
     ],
   },
   svm: {
@@ -119,7 +119,7 @@ export default function TrainForm({ nextLabel, onTrained }) {
               type="number"
               min={f.min}
               max={f.max}
-              step={f.step}
+              step={f.type === 'integer' ? 1 : 'any'}
               value={values[f.key]}
               onChange={(e) => setValues({ ...values, [f.key]: e.target.value })}
               className="mt-1 w-full rounded-md border border-slate-300 px-2 py-1.5 text-sm"

@@ -249,7 +249,7 @@ def create_app(config=None):
         It is registered, not deployed: deploying stays a separate, deliberate step.
         """
         data = body()
-        algorithm, settings = training.validate(data.get('algorithm'), data.get('hyperparameters') or {})
+        algorithm, settings = training.validate(data.get('algorithm'), data.get('hyperparameters', {}))
         source = Path(app.config['TRAINING_DATA'])
         if not source.is_file():
             raise ApiError(503, 'training_data_missing', 'Training data not found: put mammographic_masses.data in data/')

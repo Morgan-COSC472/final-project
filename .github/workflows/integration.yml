@@ -71,3 +71,47 @@ jobs:
           path: |
             var/screenshots/
             var/stack.log
+  real-models:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: pip install -r requirements-dev.txt
+      - run: npm ci
+        working-directory: frontend
+      - name: Start real-data app without paid provider calls
+        run: |
+          mkdir -p var
+          python infra/dev.py --real > var/real-stack.log 2>&1 &
+          echo $! > var/real-stack.pid
+          for i in $(seq 1 90); do
+            if curl --fail --silent http://127.0.0.1:5173/ > /dev/null; then exit 0; fi
+            sleep 1
+          done
+          cat var/real-stack.log
+          exit 1
+        env:
+          INSIGHTS_MODE: demo
+          REGISTRY_DATA_DIR: ${{ runner.temp }}/mlaa-real-registry
+          REGISTRY_INCOMING_DIR: ${{ runner.temp }}/mlaa-real-incoming
+          MONITORING_DATABASE: ${{ runner.temp }}/mlaa-real-metrics.sqlite3
+      - run: python -m pytest tests/e2e/test_real_models.py -q
+        env:
+          MLAA_REAL_URL: http://127.0.0.1:5173
+      - name: Stop real-data app
+        if: always()
+        run: |
+          if [ -f var/real-stack.pid ]; then kill -INT "$(cat var/real-stack.pid)" || true; fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: real-model-logs
+          path: var/real-stack.log

@@ -5,8 +5,8 @@ const clone = (x) => structuredClone(x)
 const now = () => new Date().toISOString()
 
 let versions = [
-  { versionId: 'v1', commitSha: 'a1b2c3d', artifactUri: 's3://mlaa-artifacts/sentiment-clf/v1.joblib', createdAt: '2026-11-10T14:00:00Z' },
-  { versionId: 'v2', commitSha: 'e4f5a6b', artifactUri: 's3://mlaa-artifacts/sentiment-clf/v2.joblib', createdAt: '2026-11-18T09:30:00Z' },
+  { versionId: 'v1', commitSha: 'a1b2c3d', artifactUri: 'artifact:///preview-v1.joblib', createdAt: '2026-11-10T14:00:00Z' },
+  { versionId: 'v2', commitSha: 'e4f5a6b', artifactUri: 'artifact:///preview-v2.joblib', createdAt: '2026-11-18T09:30:00Z' },
 ]
 let activeVersionId = 'v2'
 let history = [
@@ -68,8 +68,8 @@ export const mockApi = {
       timestamp: new Date(t - (23 - i) * 3600_000).toISOString(),
       mean: name === 'accuracy'
         ? +(base + Math.sin(i / 3) * 0.012 - i * 0.0006).toFixed(4)
-        : Math.round(base + Math.sin(i / 2) * 6 + Math.random() * 4),
-      count: 60 + Math.round(Math.random() * 60),
+        : Math.round(base + Math.sin(i / 2) * 6 + (i % 4)),
+      count: 60 + Math.round((i * 7) % 60),
     }))
   },
 
@@ -80,7 +80,8 @@ export const mockApi = {
       return { answer: `Not enough historical metrics for ${versionId} to make a recommendation yet.`, evidence: [], recommendations: [] }
     }
     return {
-      answer: `Accuracy for ${versionId} has drifted down about 1.4% over the last 24 hours while latency is stable, which points to input drift rather than a serving problem.`,
+      mode: 'preview',
+      answer: `Accuracy for ${versionId} has drifted down about 1.4% over the last 24 hours while latency is stable, in this simulated preview. These fixtures do not establish the cause of any real performance change, and no OpenAI request was made.`,
       evidence: [
         { metric: 'accuracy', versionId, window: 'last 24h', detail: 'mean fell from 0.906 to 0.893' },
         { metric: 'latency_ms', versionId, window: 'last 24h', detail: 'mean steady around 55 ms' },

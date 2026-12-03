@@ -2,7 +2,7 @@
 
 MLAA brings a workflow board, model registry, prediction serving, release history, monitoring, and an assistant into one React workspace. Flask services use a shared JSON contract. The team's frontend, registry, and monitoring/insights branches are connected here.
 
-## Run the complete app
+## Run the complete app locally
 
 Install Python **3.12**, Node.js **22+**, and Git. From the repository root:
 
@@ -13,42 +13,76 @@ pip install -r requirements-dev.txt
 cd frontend
 npm ci
 cd ..
-python infra/dev.py --demo
-```
-
-Open **http://127.0.0.1:5173**. On Windows, activate with `.venv\Scripts\activate` instead. Ctrl+C stops the stack. The launcher starts the three APIs, waits for health checks, creates two synthetic model artifacts, registers/deploys them, seeds version-matched sample metrics, and starts Vite with real API calls. It handles the local macOS OpenMP path for XGBoost.
-
-**Use the team's real models** (trained from `data/mammographic_masses.data` with the notebook's steps) instead of the synthetic demo:
-
-```sh
 python infra/dev.py --real
 ```
 
-This trains the SVM and XGBoost, registers them as Version 1 and Version 2, makes XGBoost live, and adds Version 3: XGBoost tuned on the training set (5-fold grid search scored by F2, which weights catching cancers) and left undeployed so you can compare it first. It posts each version's real test-set scores (accuracy, precision, recall, F1, ROC-AUC) to monitoring. Response time is recorded on every prediction. Without an `OPENAI_API_KEY` the assistant gives a local summary of those scores. Real and demo models use different model IDs, so their data never mixes.
+Open **http://127.0.0.1:5173**. On Windows, activate with `.venv\Scripts\activate`. Ctrl+C stops the stack. The launcher starts the registry, monitoring, and insights services, waits for health checks, trains/registers three real models, posts measured test scores, and starts the frontend with real API calls. The first run includes a small cross-validation search. Generated models and databases are ignored by Git and persist between runs.
 
-In the app, **Model Registry → Train a new version** lets anyone pick SVM or XGBoost, adjust a few settings with plain-English hints, and train a new version in seconds. **Compare versions** (Registry and Deployments pages) shows every version's test scores side by side with the best highlighted, so you can decide what to deploy.
+### Three ways to run or view the project
 
-**Demo data is synthetic.** It uses the notebook's mammographic feature names but is not a medical prediction system. The demo assistant calculates a local summary and exploratory forecast of stored metrics and clearly says no OpenAI request was made. This mode needs no API key and does not call a paid service.
+| Mode | Command / location | What actually runs |
+| --- | --- | --- |
+| Real local app | `python infra/dev.py --real` | SVM, baseline XGBoost, and CV-tuned XGBoost trained on the bundled UCI dataset; real predictions, training, comparisons, deployment/rollback, metrics, and optional OpenAI. |
+| Synthetic integration demo | `python infra/dev.py --demo` | Real Flask services with synthetic fitted classifiers and synthetic chart fixtures; a labeled local assistant summary. No API key or paid provider call. |
+| GitHub Pages preview | Separate public `mlaa-preview` repository | Static React UI with simulated releases/charts/assistant output. Training and model inference are disabled. This does **not** host Flask or OpenAI. |
 
-## Demo walkthrough
+The preview publishes only compiled assets; the project source repository stays private. Mock releases reset after a page reload, while workflow-board tasks stay in that browser's local storage. GitHub Pages cannot host the Python backend; use the local app for the complete project.
 
-1. Open **Model Registry** to see two Git-linked versions. To add another, use `git rev-parse HEAD` and artifact URI `artifact:///demo-v1.joblib`.
-2. Open **Deployments**, deploy a version, and use **Try the active model**. The response names the version used. Prediction latency is recorded against that version.
-3. Roll back to an earlier deployed version and predict again. Release history and the active version update together.
-4. Open **Monitoring & Insights**. Choose a version and accuracy/latency to view the D3 chart. Charts refresh every ten seconds. Ask a question to see evidence from that version's metrics.
-5. Move or reorder a workflow card and reload. The board saves in the browser.
+## Models and data
 
-## Real models and OpenAI
+The bundled [UCI Mammographic Mass dataset](data/README.md) has 961 rows and five features: BI-RADS, Age, Shape, Margin, and Density. To match the team's notebook subset, cleaning removes exact duplicates, treats the BI-RADS value 55 as missing, and excludes feature-identical rows with conflicting labels. This leaves 595 curated cases, split into 476 training and 119 held-out test cases with a fixed stratified split.
 
-See the [registry export guide](services/registry/README.md) to export the notebook's fitted SVM + scaler or XGBoost model. Keep training/serving dependency versions identical. Artifacts are trusted local joblib bundles; only a trusted training process should write them. Registration checks that the commit exists, snapshots artifact bytes under a SHA-256 address, and validates a sample prediction before deployment. Actual evaluation metrics should be submitted to the monitoring API; predictions alone cannot measure accuracy.
+**Imputation and scaling fit only on training data.** The same preprocessing is inside each cross-validation fold and is saved with the model. This corrects the notebook's full-dataset imputation while preserving its curated subset and fixed split. This selected research subset is not a clinical validation dataset.
 
-For live AI, copy `.env.example` to `.env`, set `OPENAI_API_KEY` and optionally `OPENAI_MODEL`, then run **without `--demo`**:
+With the pinned dependencies, the verified run produced:
+
+| Version | Model | Test accuracy | Test recall | Test F1 |
+| --- | --- | --- | --- | --- |
+| 1 | SVM, RBF kernel | 77.31% | 61.82% | 71.58% |
+| 2 | Baseline XGBoost | 79.83% | 67.27% | 75.51% |
+| 3 | XGBoost tuned with five-fold training-set CV using F2 | 78.99% | 74.55% | 76.64% |
+
+Version 2 is initially live; Version 1 is available for rollback, and Version 3 is registered for comparison. Version 3 improves recall on this split at the cost of some accuracy/precision; it is not automatically deployed. Repeatedly choosing settings after viewing these test scores can overfit the test set, so use fresh evaluation data for final performance claims. Model outputs are a class-project demonstration, not medical advice or a diagnostic tool.
+
+## Walkthrough
+
+1. **Model Registry:** see readable version names, training settings, and side-by-side measured scores. Use **Train a new version** to choose SVM/XGBoost settings. Training registers a scored artifact without deploying it.
+2. **Deployments:** make a version live and enter feature values in **Try the live model**. Results identify the serving version and show estimated class probabilities.
+3. **Rollback:** switch to a version deployed earlier and predict again. The active pointer and audited release history update together.
+4. **Monitoring & Insights:** choose accuracy, recall, precision, F1, ROC-AUC, or measured response time. D3 charts refresh every ten seconds. A single evaluation score appears as one point; it is not fabricated into a trend.
+5. **Assistant:** ask a question and optionally add model settings or sanitized errors. Six or more historical buckets permit an exploratory next-bucket forecast. One test evaluation does not provide a forecast history.
+6. **Workflow Board:** add, move, and reorder tasks; reload to verify browser persistence.
+
+To rebuild the three team artifacts directly:
 
 ```sh
-python infra/dev.py
+python services/registry/scripts/train_team_models.py
 ```
 
-The real assistant reads monitoring summaries and calls OpenAI. Missing metrics yield an insufficient-data response; a missing key/provider outage returns an explicit 503. API secrets stay on the backend. Live OpenAI was tested through a local protocol stub, not a paid production request. New/empty installations need model registration/deployment and metrics before insights have context.
+The local launcher sets the OpenMP library path on macOS. When running the training script directly on macOS, use the OpenMP setup described in the [registry guide](services/registry/README.md).
+
+## OpenAI setup
+
+Put your own key in the ignored **repository-root `.env`**:
+
+```env
+OPENAI_API_KEY=your-own-key
+OPENAI_MODEL=gpt-4o-mini
+```
+
+Then run `python infra/dev.py --real`. Without a key, real mode explicitly uses a local metrics summary; it does not pretend to call OpenAI. To force the no-billing summary even when a key exists, set `INSIGHTS_MODE=demo`. Demo/preview modes do not call a paid provider. Automated tests verify the OpenAI protocol through a local stub; actual provider responses still require live-key verification.
+
+Never put keys in `.env.example`, frontend variables, GitHub Pages, or commits. A key-looking value was found in an earlier example-file commit and removed in later commits: if it was genuine, revoke it. Removing a value from the current file does not revoke it or remove it from history.
+
+## Publishing the static preview
+
+The source repository's current plan does not support Pages for private repositories. The [static-preview workflow](.github/workflows/pages.yml) builds and browser-tests a preview artifact. To update the separate public preview repository using your existing GitHub Git credentials:
+
+```sh
+python infra/publish_preview.py --repository Morgan-COSC472/mlaa-preview --publish
+```
+
+Without `--publish`, the command only builds locally. The publisher uploads only `frontend/dist`, `.nojekyll`, and a preview README; it does not upload Python services, `.env`, model artifacts, training data, source history, or API keys. Hash-based routing supports refreshes under the Pages project path.
 
 ## Architecture and integration
 
@@ -71,8 +105,10 @@ cd frontend
 npm run build
 cd ..
 # With a disposable --demo stack already running:
-python -m pytest tests/e2e -q
-SELENIUM_BROWSER=firefox python -m pytest tests/e2e -q
+python -m pytest tests/e2e/test_browser.py -q
+SELENIUM_BROWSER=firefox python -m pytest tests/e2e/test_browser.py -q
+# With a --real stack running:
+MLAA_REAL_URL=http://127.0.0.1:5173 python -m pytest tests/e2e/test_real_models.py -q
 ```
 
 The backend check runs each service's tests separately, then real cross-service HTTP tests with a local OpenAI stub. Selenium covers registration, deployment, prediction, rollback, chart, insights, board persistence, and mobile/desktop overflow. Install the chosen browser; Selenium Manager supplies its driver. GitHub Actions runs backend checks and Chrome/Firefox browser jobs.
