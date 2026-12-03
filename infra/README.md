@@ -6,7 +6,7 @@ From the root with shared Python/frontend dependencies installed:
 python infra/dev.py --demo
 ```
 
-`--demo` enables explicitly labeled synthetic fixtures and a deterministic, metrics-grounded assistant. Omit it for OpenAI mode. `--no-frontend` starts only the APIs. `.env` at repository root is loaded without overriding variables already in the shell. Use `REGISTRY_PORT`, `MONITORING_PORT`, `INSIGHTS_PORT`, and `FRONTEND_PORT` to change ports; Vite and the backend monitoring client are wired to match them. Child processes stop together when the launcher exits.
+`--real` instead trains the team's models from `data/mammographic_masses.data`, registers and deploys them, and posts their test scores (`infra/seed_real.py`). `--demo` enables explicitly labeled synthetic fixtures and a deterministic, metrics-grounded assistant. Omit it for OpenAI mode. `--no-frontend` starts only the APIs. `.env` at repository root is loaded without overriding variables already in the shell. Use `REGISTRY_PORT`, `MONITORING_PORT`, `INSIGHTS_PORT`, and `FRONTEND_PORT` to change ports; Vite and the backend monitoring client are wired to match them. Child processes stop together when the launcher exits.
 
 For disposable tests, set `REGISTRY_DATA_DIR`, `REGISTRY_INCOMING_DIR`, and `MONITORING_DATABASE` to temporary paths. The default paths are inside the service folders. `REGISTRY_GIT_REPO` defaults to this checkout; the Git commit must be available locally. Frontend settings are supplied by the launcher so it cannot silently stay in mock mode.
 
