@@ -25,6 +25,9 @@ def main():
                         help="The team's real models trained from data/mammographic_masses.data, with their real test scores")
     parser.add_argument('--no-frontend', action='store_true')
     args = parser.parse_args()
+    startup_timeout = float(os.environ.get('MLAA_STARTUP_TIMEOUT_SECONDS', '120'))
+    if not 1 <= startup_timeout <= 600:
+        parser.error('MLAA_STARTUP_TIMEOUT_SECONDS must be between 1 and 600')
     if args.demo and args.real:
         parser.error('Choose --demo or --real, not both')
     env = os.environ.copy()
@@ -61,8 +64,8 @@ def main():
             children.append(subprocess.Popen([sys.executable, '-m', 'flask', '--app', app, 'run',
                                              '--host', '127.0.0.1', '--port', str(ports[name])],
                                             cwd=ROOT / 'services' / name, env=env))
-        deadline = time.monotonic() + 30
         for name in ('registry', 'monitoring', 'insights'):
+            deadline = time.monotonic() + startup_timeout
             while True:
                 if any(child.poll() is not None for child in children):
                     raise RuntimeError('A service exited during startup')

@@ -24,9 +24,9 @@ Open **http://127.0.0.1:5173**. On Windows, activate with `.venv\Scripts\activat
 | --- | --- | --- |
 | Real local app | `python infra/dev.py --real` | SVM, baseline XGBoost, and CV-tuned XGBoost trained on the bundled UCI dataset; real predictions, training, comparisons, deployment/rollback, metrics, and optional OpenAI. |
 | Synthetic integration demo | `python infra/dev.py --demo` | Real Flask services with synthetic fitted classifiers and synthetic chart fixtures; a labeled local assistant summary. No API key or paid provider call. |
-| GitHub Pages preview | Separate public `mlaa-preview` repository | Static React UI with simulated releases/charts/assistant output. Training and model inference are disabled. This does **not** host Flask or OpenAI. |
+| Local static preview | Locally built frontend with explicit mock mode | Static React UI with simulated releases/charts/assistant output. Training and model inference are disabled. This does **not** host Flask or OpenAI. |
 
-The preview publishes only compiled assets; the project source repository stays private. Mock releases reset after a page reload, while workflow-board tasks stay in that browser's local storage. GitHub Pages cannot host the Python backend; use the local app for the complete project.
+The project stays private, and no public deployment is configured. A local static preview uses simulated releases, which reset on refresh; workflow-board tasks stay in that browser's storage. Use the full local app for actual model training and inference.
 
 ## Models and data
 
@@ -74,15 +74,11 @@ Then run `python infra/dev.py --real`. Without a key, real mode explicitly uses 
 
 Never put keys in `.env.example`, frontend variables, GitHub Pages, or commits. A key-looking value was found in an earlier example-file commit and removed in later commits: if it was genuine, revoke it. Removing a value from the current file does not revoke it or remove it from history.
 
-## Publishing the static preview
+## Local preview and publication status
 
-The source repository's current plan does not support Pages for private repositories. The [static-preview workflow](.github/workflows/pages.yml) builds and browser-tests a preview artifact. To update the separate public preview repository using your existing GitHub Git credentials:
+Public publication is disabled at the user's request. No public preview repository or website was created. The source repository's current plan also does not support GitHub Pages for private repositories. Pages could only serve a static frontend, not the Flask services.
 
-```sh
-python infra/publish_preview.py --repository Morgan-COSC472/mlaa-preview --publish
-```
-
-Without `--publish`, the command only builds locally. The publisher uploads only `frontend/dist`, `.nojekyll`, and a preview README; it does not upload Python services, `.env`, model artifacts, training data, source history, or API keys. Hash-based routing supports refreshes under the Pages project path.
+The private static-preview check builds and tests simulated frontend assets without deploying a site. For a local frontend-only preview, set `VITE_USE_MOCKS=true` when building. For the complete working project, use `python infra/dev.py --real`.
 
 ## Architecture and integration
 

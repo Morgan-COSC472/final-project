@@ -2,6 +2,9 @@ name: MLAA integration
 on: [push, pull_request]
 permissions:
   contents: read
+concurrency:
+  group: integration-${{ github.head_ref || github.ref_name }}
+  cancel-in-progress: true
 jobs:
   services:
     runs-on: ubuntu-latest
@@ -45,7 +48,7 @@ jobs:
           mkdir -p var
           python infra/dev.py --demo > var/stack.log 2>&1 &
           echo $! > var/stack.pid
-          for i in $(seq 1 60); do
+          for i in $(seq 1 180); do
             if curl --fail --silent http://127.0.0.1:5173/ > /dev/null; then exit 0; fi
             sleep 1
           done
@@ -92,7 +95,7 @@ jobs:
           mkdir -p var
           python infra/dev.py --real > var/real-stack.log 2>&1 &
           echo $! > var/real-stack.pid
-          for i in $(seq 1 90); do
+          for i in $(seq 1 180); do
             if curl --fail --silent http://127.0.0.1:5173/ > /dev/null; then exit 0; fi
             sleep 1
           done
