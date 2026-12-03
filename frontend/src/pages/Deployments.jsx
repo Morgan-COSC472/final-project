@@ -1,16 +1,19 @@
 import { useEffect, useState } from 'react'
 import { api } from '../api/client.js'
 import { useReleases } from '../hooks/useReleases.js'
+import { useVersionCards } from '../hooks/useVersionCards.js'
 import { shortId } from '../lib/display.js'
 import PageHeader from '../components/PageHeader.jsx'
 import Explainer from '../components/Explainer.jsx'
 import PredictionPanel from '../components/PredictionPanel.jsx'
 import StatusBadge from '../components/StatusBadge.jsx'
+import CompareVersions from '../components/CompareVersions.jsx'
 
 const ACTION_LABELS = { deploy: 'Made live', rollback: 'Rolled back to' }
 
 export default function Deployments() {
   const { versions, deployments, labelFor, loading, error, reload } = useReleases()
+  const cards = useVersionCards(versions)
   const [busy, setBusy] = useState(null) // versionId being deployed, or 'rollback'
   const [message, setMessage] = useState(null)
   const [rollbackTarget, setRollbackTarget] = useState('')
@@ -100,6 +103,8 @@ export default function Deployments() {
           </div>
 
           <PredictionPanel activeVersionId={deployments.activeVersionId} labelFor={labelFor} />
+
+          <CompareVersions versions={versions} cards={cards} />
 
           <h3 className="mb-2 font-semibold">All versions</h3>
           <div className="mb-6 grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">

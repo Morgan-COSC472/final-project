@@ -50,3 +50,21 @@ export const FEATURE_INFO = {
 export const CLASS_LABELS = { 0: 'Benign', 1: 'Malignant' }
 
 export const isMammographic = (featureNames = []) => featureNames.every((n) => n in FEATURE_INFO)
+
+// Plain names for training settings, shown in the comparison table and the Train form.
+export const SETTING_LABELS = {
+  C: 'C',
+  kernel: 'kernel',
+  class_weight: 'class weight',
+  n_estimators: 'trees',
+  max_depth: 'depth',
+  learning_rate: 'learning rate',
+  scale_pos_weight: 'cancer weight',
+}
+
+// Settings worth showing, as one short line. Bookkeeping keys are left out.
+export function describeSettings(hyperparameters) {
+  if (!hyperparameters) return '—'
+  const shown = Object.entries(hyperparameters).filter(([k]) => k in SETTING_LABELS)
+  return shown.length ? shown.map(([k, v]) => `${SETTING_LABELS[k]} ${v}`).join(', ') : '—'
+}

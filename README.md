@@ -24,7 +24,9 @@ Open **http://127.0.0.1:5173**. On Windows, activate with `.venv\Scripts\activat
 python infra/dev.py --real
 ```
 
-This trains the SVM and XGBoost, registers them as Version 1 and Version 2, makes XGBoost live, and posts their real test-set scores (accuracy, precision, recall, F1, ROC-AUC) to monitoring. Response time is recorded on every prediction. Without an `OPENAI_API_KEY` the assistant gives a local summary of those scores. Real and demo models use different model IDs, so their data never mixes.
+This trains the SVM and XGBoost, registers them as Version 1 and Version 2, makes XGBoost live, and adds Version 3: XGBoost tuned on the training set (5-fold grid search scored by F2, which weights catching cancers) and left undeployed so you can compare it first. It posts each version's real test-set scores (accuracy, precision, recall, F1, ROC-AUC) to monitoring. Response time is recorded on every prediction. Without an `OPENAI_API_KEY` the assistant gives a local summary of those scores. Real and demo models use different model IDs, so their data never mixes.
+
+In the app, **Model Registry → Train a new version** lets anyone pick SVM or XGBoost, adjust a few settings with plain-English hints, and train a new version in seconds. **Compare versions** (Registry and Deployments pages) shows every version's test scores side by side with the best highlighted, so you can decide what to deploy.
 
 **Demo data is synthetic.** It uses the notebook's mammographic feature names but is not a medical prediction system. The demo assistant calculates a local summary and exploratory forecast of stored metrics and clearly says no OpenAI request was made. This mode needs no API key and does not call a paid service.
 

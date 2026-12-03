@@ -13,7 +13,12 @@ from uuid import uuid4
 from flask import Flask, jsonify, request
 from werkzeug.exceptions import HTTPException
 
-from .monitoring import record_latency
+import json
+
+import joblib
+
+from . import training
+from .monitoring import record_latency, record_metric
 from .artifacts import ArtifactError, load_bundle, predict, snapshot
 
 SCHEMA = '''
@@ -56,6 +61,7 @@ def create_app(config=None):
         GIT_REPO=os.environ.get('REGISTRY_GIT_REPO', base.parents[1]),
         API_TOKEN=os.environ.get('REGISTRY_API_TOKEN', ''),
         MONITORING_URL=os.environ.get('MONITORING_URL', ''),
+        TRAINING_DATA=os.environ.get('REGISTRY_TRAINING_DATA', base.parents[1] / 'data' / 'mammographic_masses.data'),
         MAX_CONTENT_LENGTH=1024 * 1024,
         MAX_ARTIFACT_BYTES=64 * 1024 * 1024,
     )
@@ -225,6 +231,55 @@ def create_app(config=None):
             row = version(conn, model_id, active['versionId'])
         bundle = load_bundle(app.config['ARTIFACT_DIR'], row['artifactSha256'])
         return jsonify(versionId=row['versionId'], featureNames=bundle['featureNames'], sampleInput=bundle['sampleInput'])
+
+    @app.get('/models/<model_id>/versions/<version_id>/card')
+    def card(model_id, version_id):
+        """What a version is: algorithm, settings and test scores, when its bundle records them."""
+        with db() as conn:
+            row = version(conn, model_id, version_id)
+        bundle = load_bundle(app.config['ARTIFACT_DIR'], row['artifactSha256'])
+        info = {key: bundle.get(key) for key in ('algorithm', 'hyperparameters', 'testMetrics')}
+        # Bundles are trusted but free-form, so make sure what we return is plain JSON.
+        return jsonify(versionId=row['versionId'], **json.loads(json.dumps(info, default=str)))
+
+    @app.post('/models/<model_id>/train')
+    def train(model_id):
+        """Train a new version from settings chosen in the app, register it, and post its test scores.
+
+        It is registered, not deployed: deploying stays a separate, deliberate step.
+        """
+        data = body()
+        algorithm, settings = training.validate(data.get('algorithm'), data.get('hyperparameters') or {})
+        source = Path(app.config['TRAINING_DATA'])
+        if not source.is_file():
+            raise ApiError(503, 'training_data_missing', 'Training data not found: put mammographic_masses.data in data/')
+        try:
+            commit = subprocess.run(['git', '-C', str(app.config['GIT_REPO']), 'rev-parse', 'HEAD'],
+                                    check=True, capture_output=True, text=True, timeout=5).stdout.strip()
+        except (subprocess.SubprocessError, OSError) as exc:
+            raise ApiError(503, 'git_unavailable', 'Could not read the training code commit') from exc
+        bundle = training.train(source, algorithm, settings)
+        name = f'trained-{uuid4().hex}.joblib'
+        path = app.config['INCOMING_DIR'] / name
+        joblib.dump(bundle, path)
+        try:
+            digest = snapshot(f'artifact:///{name}', app.config['INCOMING_DIR'],
+                              app.config['ARTIFACT_DIR'], app.config['MAX_ARTIFACT_BYTES'])
+        finally:
+            path.unlink(missing_ok=True)
+        row = dict(versionId=uuid4().hex, modelId=model_id, commitSha=commit, artifactUri=f'sha256:{digest}',
+                   sourceArtifactUri=f"trained in app: {bundle['algorithm'].replace(', trained in app', '')}",
+                   artifactSha256=digest, createdAt=now())
+        with db(write=True) as conn:
+            conn.execute('INSERT INTO versions VALUES (:versionId,:modelId,:commitSha,:artifactUri,'
+                         ':sourceArtifactUri,:artifactSha256,:createdAt)', row)
+        for metric, value in bundle['testMetrics'].items():
+            try:
+                record_metric(app.config['MONITORING_URL'], model_id, row['versionId'], metric, value, row['createdAt'])
+            except Exception:
+                app.logger.warning('Test score delivery failed; the version is still registered')
+        return jsonify({**row, 'algorithm': bundle['algorithm'], 'hyperparameters': settings,
+                        'testMetrics': bundle['testMetrics']}), 201
 
     @app.post('/models/<model_id>/predict')
     def inference(model_id):

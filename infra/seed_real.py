@@ -4,8 +4,9 @@ Run by `python infra/dev.py --real` once the services are healthy. Safe to re-ru
 already registered (same bytes) is reused, deployments are only made when neither real model is live,
 and scores are only posted once per version.
 
-Version 1 = SVM, Version 2 = XGBoost. XGBoost scored higher in the notebook, so it ends up live
-and the SVM is available to roll back to.
+Version 1 = SVM, Version 2 = XGBoost (the notebook's two models). XGBoost scored higher, so it ends up
+live and the SVM is available to roll back to. Version 3 = XGBoost tuned to catch more cancers: it is
+registered and its scores are posted, but it is left for you to compare and deploy yourself.
 """
 import hashlib
 import json
@@ -16,7 +17,8 @@ from pathlib import Path
 from urllib.request import Request, urlopen
 
 ROOT = Path(__file__).resolve().parents[1]
-ORDER = ('svm', 'xgboost')
+ORDER = ('svm', 'xgboost', 'xgboost-tuned')
+DEPLOY = ('svm', 'xgboost')
 
 
 def call(base, path, body=None):
@@ -48,8 +50,9 @@ def seed():
         selected.append(version['versionId'])
 
     if call(registry, path + '/deployments')['activeVersionId'] not in selected:
-        for version_id in selected:
-            call(registry, path + '/deployments', {'versionId': version_id})
+        for key, version_id in zip(ORDER, selected):
+            if key in DEPLOY:
+                call(registry, path + '/deployments', {'versionId': version_id})
 
     for key, version_id in zip(ORDER, selected):
         if call(monitoring, f'{path}/metrics?versionId={version_id}&name=accuracy')['buckets']:
@@ -57,7 +60,8 @@ def seed():
         for name, value in report['models'][key]['testMetrics'].items():
             call(monitoring, '/metrics', {'modelId': model, 'versionId': version_id, 'name': name, 'value': value})
 
-    print(f'Real models ready: {model}, SVM {selected[0]}, XGBoost {selected[1]}', flush=True)
+    print(f'Real models ready: {model}. Version 1 SVM {selected[0]}, Version 2 XGBoost {selected[1]} (live), '
+          f'Version 3 tuned XGBoost {selected[2]} (registered, not deployed)', flush=True)
     return model, selected
 
 

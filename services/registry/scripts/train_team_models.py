@@ -8,9 +8,13 @@ with the same library versions the app runs:
   4. fill Age with the median and the other features with the most common value
   5. stratified 80/20 split, random_state=42
   6. train SVM (scaled inputs) and XGBoost with the notebook's settings, and score both on the test set
+  7. train a third model: XGBoost tuned by a grid search that only sees the training set
+     (5-fold cross-validation, scored by F2, which counts catching a cancer twice as much as
+     avoiding a false alarm), then score it on the same untouched test set
 
 Output (in services/registry/incoming/ by default, which Git ignores):
-  mammographic-svm.joblib, mammographic-xgboost.joblib   registry bundles
+  mammographic-svm.joblib, mammographic-xgboost.joblib,
+  mammographic-xgboost-tuned.joblib                     registry bundles
   team-model-metrics.json                               test scores, read by infra/seed_real.py
 
 Usage: python services/registry/scripts/train_team_models.py
@@ -24,8 +28,8 @@ import joblib
 import numpy as np
 import pandas as pd
 import sklearn
-from sklearn.metrics import accuracy_score, f1_score, precision_score, recall_score, roc_auc_score
-from sklearn.model_selection import train_test_split
+from sklearn.metrics import accuracy_score, f1_score, fbeta_score, make_scorer, precision_score, recall_score, roc_auc_score
+from sklearn.model_selection import GridSearchCV, StratifiedKFold, train_test_split
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import StandardScaler
 from sklearn.svm import SVC
@@ -38,6 +42,13 @@ TARGET = 'Severity'  # 0 = benign, 1 = malignant
 SAMPLE = [[4, 55, 3, 4, 2]]
 # Test-set accuracy reported in the notebook, used to check that this script matches it.
 NOTEBOOK_ACCURACY = {'svm': 0.7731, 'xgboost': 0.7983}
+# Version 3's search space. scale_pos_weight > 1 makes missing a cancer cost more during training.
+TUNING_GRID = {
+    'max_depth': [2, 3, 4],
+    'n_estimators': [100, 200],
+    'learning_rate': [0.05, 0.1],
+    'scale_pos_weight': [1.0, 1.5, 2.0],
+}
 
 
 def load_and_clean(path):
@@ -83,6 +94,21 @@ def build_models():
     }
 
 
+def tune_xgboost(x_train, y_train):
+    """Grid search on the training set only, so the test set stays a fair, unseen check."""
+    from xgboost import XGBClassifier
+    search = GridSearchCV(
+        XGBClassifier(random_state=42, eval_metric='logloss', n_jobs=1),
+        TUNING_GRID,
+        scoring=make_scorer(fbeta_score, beta=2),
+        cv=StratifiedKFold(n_splits=5, shuffle=True, random_state=42),
+        n_jobs=-1,
+    )
+    search.fit(x_train, y_train)
+    params = {k: (float(v) if isinstance(v, float) else v) for k, v in search.best_params_.items()}
+    return search.best_estimator_, params, float(search.best_score_)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('--data', type=Path, default=DEFAULT_DATA)
@@ -124,6 +150,26 @@ def main():
                  ('small library-version difference' if gap < 0.03 else 'check that the data file is the notebook\'s'))
         print(f"{spec['label']:<18} accuracy {metrics['accuracy']:.4f}  precision {metrics['precision']:.4f}  "
               f"recall {metrics['recall']:.4f}  f1 {metrics['f1']:.4f}  roc_auc {metrics['roc_auc']:.4f}  [{match}]")
+    # Version 3: tuned XGBoost. Not in the notebook, so there is nothing to match against.
+    import xgboost
+    started = time.perf_counter()
+    tuned, params, cv_f2 = tune_xgboost(x_train, y_train)
+    seconds = time.perf_counter() - started
+    metrics = score(tuned, x_test, y_test)
+    hyperparameters = {**params, 'random_state': 42, 'tunedBy': '5-fold CV grid search on the training set, F2 score',
+                       'crossValidatedF2': round(cv_f2, 4)}
+    label = f'XGBoost {xgboost.__version__}, tuned'
+    joblib.dump({
+        'model': tuned, 'featureNames': FEATURES, 'sampleInput': SAMPLE,
+        'classLabels': {'0': 'Benign', '1': 'Malignant'}, 'algorithm': label,
+        'hyperparameters': hyperparameters, 'testMetrics': metrics,
+    }, args.output / 'mammographic-xgboost-tuned.joblib')
+    report['models']['xgboost-tuned'] = {'artifactUri': 'artifact:///mammographic-xgboost-tuned.joblib', 'algorithm': label,
+                                         'hyperparameters': hyperparameters, 'testMetrics': metrics,
+                                         'trainingSeconds': round(seconds, 4)}
+    print(f"{'XGBoost (tuned)':<18} accuracy {metrics['accuracy']:.4f}  precision {metrics['precision']:.4f}  "
+          f"recall {metrics['recall']:.4f}  f1 {metrics['f1']:.4f}  roc_auc {metrics['roc_auc']:.4f}  "
+          f"[best settings: {params}]")
     (args.output / 'team-model-metrics.json').write_text(json.dumps(report, indent=2))
     print(f'Saved models and team-model-metrics.json to {args.output}')
 

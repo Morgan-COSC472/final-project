@@ -1,15 +1,20 @@
 import { useState } from 'react'
 import { api } from '../api/client.js'
 import { useReleases } from '../hooks/useReleases.js'
+import { useVersionCards } from '../hooks/useVersionCards.js'
 import { shortId } from '../lib/display.js'
 import PageHeader from '../components/PageHeader.jsx'
 import Explainer from '../components/Explainer.jsx'
 import StatusBadge from '../components/StatusBadge.jsx'
+import TrainForm from '../components/TrainForm.jsx'
+import CompareVersions from '../components/CompareVersions.jsx'
 
 const emptyForm = { commitSha: '', artifactUri: '' }
 
 export default function Registry() {
   const { versions, loading, error, reload } = useReleases()
+  const cards = useVersionCards(versions)
+  const nextLabel = `Version ${(versions?.length ?? 0) + 1}`
   const [form, setForm] = useState(emptyForm)
   const [formError, setFormError] = useState(null)
   const [created, setCreated] = useState(null)
@@ -37,14 +42,17 @@ export default function Registry() {
       <PageHeader title="Model Registry" subtitle="Every saved version of the model, and the code that produced it." />
 
       <Explainer>
-        Each time the model is retrained, the new copy is saved here as a <strong>version</strong>. The registry records
-        which Git commit (snapshot of the training code) made it, so any version can be traced back to its code.
-        Registering a version doesn't make it live. Do that on the <strong>Deployments</strong> page.
+        Each time the model is retrained, the new copy is saved here as a <strong>version</strong>, linked to the Git
+        commit (snapshot of the training code) that made it. <strong>Train a new version</strong> with your own settings,
+        then check <strong>Compare versions</strong> below to see if it beat the others. A new version isn't live until
+        you deploy it on the <strong>Deployments</strong> page.
       </Explainer>
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+      <div className="mb-6 grid grid-cols-1 gap-6 lg:grid-cols-3">
+        <div className="min-w-0 space-y-6">
+        <TrainForm nextLabel={nextLabel} onTrained={() => reload()} />
         <form onSubmit={submit} className="min-w-0 space-y-3 rounded-lg bg-white p-4 shadow-sm">
-          <h3 className="font-semibold">Register a new version</h3>
+          <h3 className="font-semibold">Or register a model file</h3>
           <label className="block text-sm">
             <span className="text-slate-700">Git commit SHA</span>
             <span className="block text-xs text-slate-500">The training code's commit. Get it with <code>git rev-parse HEAD</code>.</span>
@@ -83,9 +91,23 @@ export default function Registry() {
           >
             {submitting ? 'Registering…' : 'Register'}
           </button>
+          <div data-testid="own-model-help" className="border-t border-slate-100 pt-3 text-xs text-slate-500">
+            <p className="font-medium text-slate-700">Add your own model</p>
+            <p className="mt-1">
+              Train any scikit-learn or XGBoost model on the same five features, then save it with joblib as a
+              dictionary: <code>{'{'}model, featureNames, sampleInput{'}'}</code>. Put the <code>.joblib</code> file in
+              <code> services/registry/incoming/</code> and register it here, with the commit of your training code.
+            </p>
+            <p className="mt-1">
+              Models are added by file on the server, not uploaded in the browser: a model file can run code when it
+              opens, so only trusted training code should produce one.
+            </p>
+          </div>
         </form>
+        </div>
 
-        <div className="min-w-0 overflow-x-auto rounded-lg bg-white shadow-sm lg:col-span-2">
+        <div className="min-w-0 space-y-6 lg:col-span-2">
+        <div className="min-w-0 overflow-x-auto rounded-lg bg-white shadow-sm">
           {loading && <p className="p-4 text-sm text-slate-500">Loading…</p>}
           {error && <p className="p-4 text-sm text-red-600">{error.message}</p>}
           {versions && !versions.length && <p className="p-4 text-sm text-slate-500">No versions yet. Register one to get started.</p>}
@@ -114,6 +136,8 @@ export default function Registry() {
               </tbody>
             </table>
           )}
+        </div>
+        <CompareVersions versions={versions} cards={cards} />
         </div>
       </div>
     </>
