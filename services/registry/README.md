@@ -45,6 +45,10 @@ All routes return JSON; identifiers are opaque strings. Only staging is supporte
 | GET | `/models/{modelId}/deployments` | `{ "activeVersionId": "...", "history": [...], "environment": "staging" }` |
 | POST | `/models/{modelId}/rollback` | `{ "versionId": "<previously deployed version>" }`; receipt, 201 |
 | POST | `/models/{modelId}/predict` | `{ "instances": [[4,55,3,4,2]] }`; active version's predictions |
+| POST | `/models/{modelId}/train` | `{ "algorithm": "svm" \| "xgboost", "hyperparameters": {...} }`; trains on `data/mammographic_masses.data`, registers (does not deploy) the new version, posts its test scores to monitoring, 201 |
+| GET | `/models/{modelId}/versions/{versionId}/card` | `{ "algorithm", "hyperparameters", "testMetrics" }` recorded in the version's bundle, or nulls |
+
+`/train` accepts only fixed settings, checked in `registry_service/training.py`: SVM `C` (0.01–100), `kernel` (`rbf`, `linear`), `class_weight` (`none`, `balanced`); XGBoost `n_estimators` (10–1000), `max_depth` (1–10), `learning_rate` (0.01–1), `scale_pos_weight` (0.5–5). It repeats the notebook's cleaning and 80/20 split, so every version is scored on the same 119 test cases. No model file is uploaded: the server trains with its own code. Set `REGISTRY_TRAINING_DATA` to use another copy of the dataset.
 
 Prediction also accepts objects keyed by feature names, in any key order:
 

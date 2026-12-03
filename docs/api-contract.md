@@ -46,3 +46,9 @@ Allowed context fields: `algorithm` (100 characters), `datasetInfo` (2000 charac
 Responses now include `forecasts`, computed from the version's metric buckets independently of provider output. Each forecast includes `metric`, `predictedMean`, `forecastTimestamp`, `horizonSeconds`, `observations`, `slopePerHour`, `residualStdDev`, `method`, and `limitations`. Linear least-squares extrapolation needs at least six buckets and uses at most the latest 24; its horizon is one median bucket interval. It is not backtested and does not establish causality. Accuracy-like rates are bounded to [0,1] and latency to nonnegative values. Empty/sparse history yields an empty forecast list. Summaries weight their overall mean by each bucket's measurement count.
 
 In live mode, metric summaries, forecasts, and explicit model context are sent to OpenAI for interpretation, tuning experiments, performance tradeoffs and error-debugging checks. Numeric forecasts returned to clients are the backend's computed values, not provider-generated numbers. Demo mode includes the same forecasts and a labeled local summary, without calling OpenAI.
+
+## Real training and comparison
+
+- `POST /models/{modelId}/train` accepts `algorithm` (`svm` or `xgboost`) and bounded `hyperparameters`. It trains using the bundled curated UCI split, packages training-only preprocessing, registers an immutable artifact with the current Git SHA, and returns `testMetrics` without changing the active version.
+- `GET /models/{modelId}/versions/{versionId}/card` returns recorded algorithm, hyperparameters, and test metrics when present. The UI uses these cards to compare versions.
+- Real model mode uses `mammographic-masses`; synthetic mode uses `mammographic-demo`. Evaluation scores are one-time held-out measurements, while latency is recorded per prediction. Repeated tuning after inspecting test scores needs independent evaluation before generalization claims.

@@ -1,17 +1,25 @@
 import { useEffect, useState } from 'react'
 import { api } from '../api/client.js'
 import { useReleases } from '../hooks/useReleases.js'
+import { useVersionCards } from '../hooks/useVersionCards.js'
+import { shortId } from '../lib/display.js'
 import PageHeader from '../components/PageHeader.jsx'
+import Explainer from '../components/Explainer.jsx'
 import PredictionPanel from '../components/PredictionPanel.jsx'
 import StatusBadge from '../components/StatusBadge.jsx'
+import CompareVersions from '../components/CompareVersions.jsx'
+
+const ACTION_LABELS = { deploy: 'Made live', rollback: 'Rolled back to' }
 
 export default function Deployments() {
-  const { versions, deployments, loading, error, reload } = useReleases()
+  const { versions, deployments, labelFor, loading, error, reload } = useReleases()
+  const cards = useVersionCards(versions)
   const [busy, setBusy] = useState(null) // versionId being deployed, or 'rollback'
   const [message, setMessage] = useState(null)
   const [rollbackTarget, setRollbackTarget] = useState('')
 
   const active = versions?.find((v) => v.status === 'active')
+  // The registry only allows rolling back to a version that was live before.
   const rollbackOptions = versions?.filter((v) => v.status === 'previously deployed') ?? []
 
   useEffect(() => {
@@ -20,12 +28,12 @@ export default function Deployments() {
     }
   }, [rollbackOptions, rollbackTarget])
 
-  const run = async (key, action, label) => {
+  const run = async (key, action, verb) => {
     setBusy(key)
     setMessage(null)
     try {
       const res = await action()
-      setMessage({ type: 'ok', text: `${label}: ${res.activeVersionId} is now active` })
+      setMessage({ type: 'ok', text: `${verb} ${labelFor(res.activeVersionId)}. It's now the live version.` })
       reload()
     } catch (err) {
       setMessage({ type: 'err', text: err.message })
@@ -36,7 +44,13 @@ export default function Deployments() {
 
   return (
     <>
-      <PageHeader title="Deployments" subtitle="Promote a version to staging, or roll back to one deployed earlier." />
+      <PageHeader title="Deployments" subtitle="Choose which version is live, and switch back if something goes wrong." />
+
+      <Explainer>
+        Only one version is <strong>live</strong> at a time. It's the one that answers predictions. Make a different
+        version live with <strong>Deploy</strong>. If it turns out worse, <strong>Roll back</strong> switches to a version
+        that was live before. Try it: predict below, roll back, then predict again and see which version answers.
+      </Explainer>
 
       {message && (
         <p
@@ -52,14 +66,18 @@ export default function Deployments() {
       {versions && (
         <>
           <div className="mb-6 grid grid-cols-1 gap-4 md:grid-cols-2">
-            <div className="rounded-lg bg-white p-4 shadow-sm">
-              <p className="text-sm text-slate-500">Active on staging</p>
-              <p data-testid="active-version" className="break-all text-xl font-semibold">{active?.versionId ?? '—'}</p>
-              {active && <p className="font-mono text-xs text-slate-400">{active.commitSha}</p>}
+            <div className="min-w-0 rounded-lg bg-white p-4 shadow-sm">
+              <p className="text-sm text-slate-500">Live right now</p>
+              <p className="text-2xl font-semibold">{active?.label ?? 'Nothing deployed yet'}</p>
+              {/* Selenium compares this element's text to the raw version ID. Keep it ID-only. */}
+              <p className="mt-1 text-xs text-slate-400">
+                ID <span data-testid="active-version" className="break-all font-mono">{active?.versionId ?? '—'}</span>
+              </p>
+              {active && <p className="text-xs text-slate-400">Built from commit <span className="font-mono">{shortId(active.commitSha)}</span></p>}
             </div>
-            <div className="rounded-lg bg-white p-4 shadow-sm">
-              <p className="mb-2 text-sm text-slate-500">Roll back to</p>
-              <div className="flex gap-2">
+            <div className="min-w-0 rounded-lg bg-white p-4 shadow-sm">
+              <p className="text-sm text-slate-500">Roll back to an earlier live version</p>
+              <div className="mt-2 flex gap-2">
                 <select
                   data-testid="rollback-select"
                   value={rollbackTarget}
@@ -67,12 +85,14 @@ export default function Deployments() {
                   disabled={!rollbackOptions.length}
                   className="min-w-0 flex-1 rounded-md border border-slate-300 px-3 py-1.5 text-sm"
                 >
-                  {!rollbackOptions.length && <option value="">No earlier deployments</option>}
-                  {rollbackOptions.map((v) => <option key={v.versionId} value={v.versionId}>{v.versionId} ({v.commitSha})</option>)}
+                  {!rollbackOptions.length && <option value="">No earlier live versions</option>}
+                  {rollbackOptions.map((v) => (
+                    <option key={v.versionId} value={v.versionId}>{v.label} (commit {shortId(v.commitSha)})</option>
+                  ))}
                 </select>
                 <button
                   data-testid="rollback-button"
-                  onClick={() => run('rollback', () => api.rollback(rollbackTarget), 'Rolled back')}
+                  onClick={() => run('rollback', () => api.rollback(rollbackTarget), 'Rolled back to')}
                   disabled={!rollbackTarget || !!busy}
                   className="rounded-md border border-red-300 px-3 py-1.5 text-sm text-red-700 hover:bg-red-50 disabled:opacity-50"
                 >
@@ -82,42 +102,46 @@ export default function Deployments() {
             </div>
           </div>
 
-          <PredictionPanel activeVersionId={deployments.activeVersionId} />
+          <PredictionPanel activeVersionId={deployments.activeVersionId} labelFor={labelFor} />
 
-          <h3 className="mb-2 font-semibold">Versions</h3>
+          <CompareVersions versions={versions} cards={cards} />
+
+          <h3 className="mb-2 font-semibold">All versions</h3>
           <div className="mb-6 grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
             {versions.map((v) => (
-              <div key={v.versionId} className="rounded-lg bg-white p-4 shadow-sm">
+              <div key={v.versionId} className="min-w-0 rounded-lg bg-white p-4 shadow-sm">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="break-all font-medium">{v.versionId}</span>
+                  <span className="font-medium">{v.label}</span>
                   <StatusBadge status={v.status} />
                 </div>
-                <p className="mt-1 font-mono text-xs text-slate-400">{v.commitSha}</p>
+                <p className="mt-1 font-mono text-xs text-slate-400" title={`${v.versionId} / ${v.commitSha}`}>
+                  ID {shortId(v.versionId)} · commit {shortId(v.commitSha)}
+                </p>
                 <button
                   data-testid={`deploy-button-${v.versionId}`}
                   onClick={() => run(v.versionId, () => api.deploy(v.versionId), 'Deployed')}
                   disabled={v.status === 'active' || !!busy}
                   className="mt-3 w-full rounded-md bg-indigo-600 py-1.5 text-sm text-white hover:bg-indigo-700 disabled:opacity-40"
                 >
-                  {busy === v.versionId ? 'Deploying…' : v.status === 'active' ? 'Active' : 'Deploy'}
+                  {busy === v.versionId ? 'Deploying…' : v.status === 'active' ? 'Live now' : 'Deploy (make live)'}
                 </button>
               </div>
             ))}
           </div>
 
           <h3 className="mb-2 font-semibold">Release history</h3>
+          <p className="mb-2 text-xs text-slate-500">Every switch of the live version, newest first.</p>
           <div className="overflow-x-auto rounded-lg bg-white shadow-sm">
             <table data-testid="release-history" className="w-full text-left text-sm">
               <thead className="border-b border-slate-200 text-slate-500">
-                <tr><th className="p-3">Deployment</th><th>Version</th><th>Status</th><th>When</th></tr>
+                <tr><th className="p-3">When</th><th>What happened</th><th className="pr-3">Result</th></tr>
               </thead>
               <tbody>
                 {[...deployments.history].reverse().map((d) => (
-                  <tr key={d.deploymentId} className="border-b border-slate-100">
-                    <td className="p-3 font-mono text-xs">{d.deploymentId}</td>
-                    <td>{d.versionId}</td>
-                    <td><StatusBadge status={d.status} /></td>
-                    <td className="text-xs text-slate-500">{new Date(d.createdAt).toLocaleString()}</td>
+                  <tr key={d.deploymentId} title={`Deployment ${d.deploymentId}`} className="border-b border-slate-100">
+                    <td className="whitespace-nowrap p-3 text-xs text-slate-500">{new Date(d.createdAt).toLocaleString()}</td>
+                    <td className="pr-2">{ACTION_LABELS[d.action] ?? 'Deployed'} {labelFor(d.versionId)}</td>
+                    <td className="pr-3"><StatusBadge status={d.status} /></td>
                   </tr>
                 ))}
               </tbody>

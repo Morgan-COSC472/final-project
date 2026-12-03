@@ -42,6 +42,9 @@ const realApi = {
   rollback: (versionId) =>
     request(REGISTRY, `/models/${m}/rollback`, { method: 'POST', body: { versionId } }),
 
+  getVersionCard: (versionId) => request(REGISTRY, `/models/${m}/versions/${encodeURIComponent(versionId)}/card`),
+  trainVersion: ({ algorithm, hyperparameters }) =>
+    request(REGISTRY, `/models/${m}/train`, { method: 'POST', body: { algorithm, hyperparameters } }),
   getSchema: () => request(REGISTRY, `/models/${m}/schema`),
   predict: (instances) => request(REGISTRY, `/models/${m}/predict`, { method: 'POST', body: { instances } }),
 
