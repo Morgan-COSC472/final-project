@@ -34,6 +34,13 @@ export const mockApi = {
     return { versionId: v.versionId }
   },
 
+  async getVersionCard(versionId) { await wait(); return { versionId, algorithm: null, hyperparameters: null, testMetrics: null } },
+
+  async trainVersion() {
+    await wait()
+    throw new ApiError(501, 'not_available', 'Training needs the real services: run python infra/dev.py --real')
+  },
+
   async getDeployments() { await wait(); return clone({ activeVersionId, history }) },
 
   async deploy(versionId) {

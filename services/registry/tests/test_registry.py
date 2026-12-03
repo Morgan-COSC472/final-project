@@ -239,3 +239,78 @@ def test_schema_and_latency_delivery_failure(setup, monkeypatch):
     assert client.post('/models/demo/predict', json={'instances': [[0, 0]]}).status_code == 200
     assert calls[0][2] == row['versionId']
     assert calls[0][3] >= 0
+
+
+# --- Training a version in the app (POST /train) and version cards (GET .../card) ---
+
+def training_data(path):
+    """A small file in the UCI mammographic format: BI-RADS, Age, Shape, Margin, Density, Severity."""
+    import random
+    rng = random.Random(7)
+    rows = []
+    for _ in range(300):
+        birads, shape, margin = rng.choice([2, 3, 4, 5]), rng.randint(1, 4), rng.randint(1, 5)
+        severity = int(birads + shape + margin + rng.random() * 2 > 10)
+        rows.append(f'{birads},{rng.randint(20, 90)},{shape},{margin},{rng.choice([1, 2, 3, 4])},{severity}')
+    path.write_text('\n'.join(rows) + '\n')
+    return path
+
+
+def test_train_registers_a_scored_version_that_is_not_deployed(setup, tmp_path):
+    app, config, sha = setup
+    app.config['TRAINING_DATA'] = training_data(tmp_path / 'masses.data')
+    client = app.test_client()
+    response = client.post('/models/demo/train', json={'algorithm': 'svm', 'hyperparameters': {'C': 2, 'class_weight': 'balanced'}})
+    assert response.status_code == 201, response.json
+    trained = response.json
+    assert trained['commitSha'] == sha
+    assert trained['hyperparameters'] == {'C': 2.0, 'kernel': 'rbf', 'class_weight': 'balanced'}
+    assert set(trained['testMetrics']) == {'accuracy', 'precision', 'recall', 'f1', 'roc_auc'}
+    assert not list(config['INCOMING_DIR'].glob('trained-*'))  # the temporary file is cleaned up
+    assert client.get('/models/demo/deployments').json['activeVersionId'] is None
+    card = client.get(f"/models/demo/versions/{trained['versionId']}/card").json
+    assert card['algorithm'].startswith('SVM') and card['testMetrics'] == trained['testMetrics']
+    # The trained version deploys and predicts like any other.
+    assert client.post('/models/demo/deployments', json={'versionId': trained['versionId']}).status_code == 201
+    prediction = client.post('/models/demo/predict', json={'instances': [[4, 55, 3, 4, 2]]}).json
+    assert prediction['versionId'] == trained['versionId'] and prediction['predictions'][0] in (0, 1)
+
+
+@pytest.mark.parametrize('payload, message', [
+    ({'algorithm': 'random-forest'}, 'algorithm'),
+    ({'algorithm': 'svm', 'hyperparameters': {'C': 0}}, 'between'),
+    ({'algorithm': 'svm', 'hyperparameters': {'kernel': 'poly'}}, 'one of'),
+    ({'algorithm': 'xgboost', 'hyperparameters': {'max_depth': 2.5}}, 'whole number'),
+    ({'algorithm': 'xgboost', 'hyperparameters': {'n_estimators': True}}, 'number'),
+    ({'algorithm': 'xgboost', 'hyperparameters': {'subsample': 0.5}}, 'Unknown setting'),
+])
+def test_train_rejects_settings_outside_the_allowed_list(setup, tmp_path, payload, message):
+    app, _, _ = setup
+    app.config['TRAINING_DATA'] = training_data(tmp_path / 'masses.data')
+    response = app.test_client().post('/models/demo/train', json=payload)
+    assert response.status_code == 400 and message in response.json['error']['message']
+
+
+def test_train_without_data_explains_what_is_missing(setup, tmp_path):
+    app, _, _ = setup
+    app.config['TRAINING_DATA'] = tmp_path / 'absent.data'
+    response = app.test_client().post('/models/demo/train', json={'algorithm': 'svm'})
+    assert response.status_code == 503 and response.json['error']['code'] == 'training_data_missing'
+
+
+def test_card_of_a_plain_bundle_has_empty_details(setup):
+    app, config, sha = setup
+    client = app.test_client()
+    version = register(client, config, sha)
+    card = client.get(f"/models/demo/versions/{version['versionId']}/card").json
+    assert card == {'versionId': version['versionId'], 'algorithm': None, 'hyperparameters': None, 'testMetrics': None}
+
+
+def test_train_xgboost_with_custom_settings(setup, tmp_path):
+    app, _, _ = setup
+    app.config['TRAINING_DATA'] = training_data(tmp_path / 'masses.data')
+    response = app.test_client().post('/models/demo/train', json={
+        'algorithm': 'xgboost', 'hyperparameters': {'n_estimators': 50, 'max_depth': 2, 'scale_pos_weight': 2}})
+    assert response.status_code == 201, response.json
+    assert response.json['hyperparameters'] == {'n_estimators': 50, 'max_depth': 2, 'learning_rate': 0.1, 'scale_pos_weight': 2.0}
+    assert response.json['algorithm'].startswith('XGBoost')

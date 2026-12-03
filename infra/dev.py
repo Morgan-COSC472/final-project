@@ -21,8 +21,12 @@ def main():
     load_dotenv(ROOT / '.env')
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--demo', action='store_true', help='Synthetic fixtures and local non-AI summary (no OpenAI billing)')
+    parser.add_argument('--real', action='store_true',
+                        help="The team's real models trained from data/mammographic_masses.data, with their real test scores")
     parser.add_argument('--no-frontend', action='store_true')
     args = parser.parse_args()
+    if args.demo and args.real:
+        parser.error('Choose --demo or --real, not both')
     env = os.environ.copy()
     ports = {name: int(env.get(name.upper() + '_PORT', default))
              for name, default in [('registry', 5001), ('monitoring', 5002), ('insights', 5003), ('frontend', 5173)]}
@@ -30,9 +34,14 @@ def main():
         parser.error('Service ports must be distinct')
     for name in ('registry', 'monitoring', 'insights'):
         env[name.upper() + '_URL'] = f'http://127.0.0.1:{ports[name]}'
-    env.update(VITE_USE_MOCKS='false', VITE_MODEL_ID=env.get('VITE_MODEL_ID', 'mammographic-demo'),
+    # Real and demo models use different model IDs so their versions and metrics never mix.
+    env.update(VITE_USE_MOCKS='false',
+               VITE_MODEL_ID=env.get('VITE_MODEL_ID', 'mammographic-masses' if args.real else 'mammographic-demo'),
                VITE_DEMO_MODE='true' if args.demo else 'false')
     env['INSIGHTS_MODE'] = 'demo' if args.demo else env.get('INSIGHTS_MODE', 'openai')
+    if args.real and env['INSIGHTS_MODE'] == 'openai' and not env.get('OPENAI_API_KEY'):
+        print('No OPENAI_API_KEY set: the assistant will give a local summary of the real metrics instead.', flush=True)
+        env['INSIGHTS_MODE'] = 'demo'
     if args.demo and env.get('REGISTRY_API_TOKEN'):
         parser.error('Local browser demo expects token-free loopback services; use gateway authentication for external hosting')
     # Darwin can strip DYLD variables from console-script shell wrappers. Invoke Python modules directly.
@@ -66,8 +75,11 @@ def main():
                 time.sleep(0.2)
         if args.demo:
             subprocess.run([sys.executable, str(ROOT / 'infra/seed_demo.py')], env=env, check=True)
+        if args.real:
+            subprocess.run([sys.executable, str(ROOT / 'infra/seed_real.py')], env=env, check=True)
         if not args.no_frontend:
-            npm = env.get('NPM_EXECUTABLE', 'npm')
+            # On Windows npm is a npm.cmd script, which subprocess cannot find under the bare name.
+            npm = env.get('NPM_EXECUTABLE', 'npm.cmd' if os.name == 'nt' else 'npm')
             # NPM_CLI is useful in environments with a separately bundled Node runtime.
             command = [env.get('NODE_EXECUTABLE', 'node'), env['NPM_CLI']] if env.get('NPM_CLI') else [npm]
             children.append(subprocess.Popen(command + ['run', 'dev', '--', '--host', '127.0.0.1',

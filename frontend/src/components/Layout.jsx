@@ -1,5 +1,6 @@
 import { NavLink, Outlet } from 'react-router-dom'
 import { usingMocks, MODEL_ID } from '../api/client.js'
+import { MODEL_NAME } from '../lib/display.js'
 
 const links = [
   { to: '/board', label: 'Workflow Board', id: 'board' },
@@ -13,7 +14,11 @@ export default function Layout() {
     <div className="flex min-h-screen flex-col md:flex-row">
       <aside className="shrink-0 border-b border-slate-200 bg-white p-4 md:w-60 md:border-b-0 md:border-r">
         <h1 className="text-lg font-bold">MLAA</h1>
-        <p className="mb-4 text-xs text-slate-500">Model: <span className="font-mono">{MODEL_ID}</span></p>
+        <p className="text-xs text-slate-500">Track, deploy, and monitor versions of a machine learning model.</p>
+        <p className="mb-4 mt-2 text-xs text-slate-500">
+          Model: <span className="font-medium text-slate-700">{MODEL_NAME}</span>
+          {MODEL_NAME !== MODEL_ID && <span className="block break-all font-mono">{MODEL_ID}</span>}
+        </p>
         <nav className="flex gap-1 overflow-x-auto md:flex-col">
           {links.map((l) => (
             <NavLink
