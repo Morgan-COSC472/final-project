@@ -2,6 +2,12 @@
 
 MLAA brings a workflow board, model registry, prediction serving, release history, monitoring, and an assistant into one React workspace. Flask services use a shared JSON contract. The team's frontend, registry, and monitoring/insights branches are connected here.
 
+## Demo
+
+![MLAA real-model walkthrough showing the model comparison, a prediction from the tuned XGBoost model, a rollback and prediction from the baseline model, monitored accuracy, and a local assistant summary](docs/demo/real-model-walkthrough.gif)
+
+The 27-second walkthrough was captured from a local `--real` run. It compares three trained models, deploys tuned XGBoost, runs a sample prediction, then rolls back to baseline XGBoost and repeats the prediction. It also shows the measured test accuracy in Monitoring and the assistant's local metrics summary, which runs without an OpenAI key.
+
 ## Run the complete app locally
 
 Install Python **3.12**, Node.js **22+**, and Git. From the repository root:
